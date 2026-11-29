@@ -723,8 +723,15 @@ export default function Home() {
   const aiDeckLoaded = useRef(false);
   const flashcardCardRef = useRef<HTMLDivElement | null>(null);
   const activeDeck: FlashCard[] = deckMode === "ai" && aiCards.length > 0 ? aiCards : NOVUS_FLASHCARDS;
-  const flashcardTopics = ["All topics", ...Array.from(new Set(activeDeck.map((c) => c.topic)))];
-  const filteredFlashcardIndices = (flashcardTopic === "All topics" ? flashcardOrder : flashcardOrder.filter((i) => activeDeck[i]?.topic === flashcardTopic)).filter((i) => i < activeDeck.length);
+  // Deleting a course card hides it (the PDF deck itself never changes), so it can be restored.
+  const [hiddenCourse, setHiddenCourse] = useState<string[]>([]);
+  const [undoCard, setUndoCard] = useState<{ mode: "ai" | "pdf"; card: FlashCard; aiIndex: number; position: number } | null>(null);
+  const hiddenSet = new Set(hiddenCourse);
+  const courseMode = !(deckMode === "ai" && aiCards.length > 0);
+  const visibleCourseCount = NOVUS_FLASHCARDS.filter((c) => !hiddenSet.has(cardKey(c))).length;
+  const deletedCourseCount = NOVUS_FLASHCARDS.length - visibleCourseCount;
+  const flashcardTopics = ["All topics", ...Array.from(new Set(activeDeck.filter((c) => !courseMode || !hiddenSet.has(cardKey(c))).map((c) => c.topic)))];
+  const filteredFlashcardIndices = flashcardOrder.filter((i) => i < activeDeck.length && (!courseMode || !hiddenSet.has(cardKey(activeDeck[i]))) && (flashcardTopic === "All topics" || activeDeck[i].topic === flashcardTopic));
   const currentFlashcardIndex = filteredFlashcardIndices[Math.min(flashcardIndex, Math.max(0, filteredFlashcardIndices.length - 1))];
 
   const [schoolInfo, setSchoolInfo] = useState("");
@@ -742,7 +749,7 @@ export default function Home() {
   const [expenseDate, setExpenseDate] = useState(formatDate(new Date()));
   const [expenseNotice, setExpenseNotice] = useState("");
   const [spendingAi, setSpendingAi] = useState(""); const [spendingAiLoading, setSpendingAiLoading] = useState(false); const [spendingAiError, setSpendingAiError] = useState("");
-  const [flashAiTopic, setFlashAiTopic] = useState(""); const [flashAiNotes, setFlashAiNotes] = useState(""); const [flashAiError, setFlashAiError] = useState(""); const [flashAiNotice, setFlashAiNotice] = useState(""); const [flashAiLoading, setFlashAiLoading] = useState(false);
+  const [flashAiTopic, setFlashAiTopic] = useState(""); const [flashAiNotes, setFlashAiNotes] = useState(""); const [flashAiError, setFlashAiError] = useState(""); const [flashAiNotice, setFlashAiNotice] = useState(""); const [flashAiLoading, setFlashAiLoading] = useState(false); const [flashAiCount, setFlashAiCount] = useState(0);
 
   // Set on the client only, so server and client markup match (no hydration errors).
   const [todayKey, setTodayKey] = useState("");
@@ -779,6 +786,8 @@ export default function Home() {
           .filter((c) => c.question && c.answer);
         if (cards.length) setAiCards(cards);
       }
+      const hidden = JSON.parse(localStorage.getItem("novus-hidden-course-cards") || "[]");
+      if (Array.isArray(hidden)) setHiddenCourse(hidden.filter((k: unknown) => typeof k === "string"));
     } catch {}
     aiDeckLoaded.current = true;
   }, []);
@@ -787,6 +796,29 @@ export default function Home() {
     if (!aiDeckLoaded.current) return;
     try { localStorage.setItem("novus-ai-deck", JSON.stringify(aiCards)); } catch {}
   }, [aiCards]);
+
+  useEffect(() => {
+    if (!aiDeckLoaded.current) return;
+    try { localStorage.setItem("novus-hidden-course-cards", JSON.stringify(hiddenCourse)); } catch {}
+  }, [hiddenCourse]);
+
+  // New cards (streamed in one by one) join the end of the study order.
+  useEffect(() => {
+    setFlashcardOrder((order) => {
+      const valid = order.filter((i) => i < activeDeck.length);
+      if (valid.length === order.length && valid.length === activeDeck.length) return order;
+      const present = new Set(valid);
+      const missing: number[] = [];
+      for (let i = 0; i < activeDeck.length; i++) if (!present.has(i)) missing.push(i);
+      return [...valid, ...missing];
+    });
+  }, [activeDeck.length, deckMode]);
+
+  useEffect(() => {
+    if (!undoCard) return;
+    const timer = setTimeout(() => setUndoCard(null), 10000);
+    return () => clearTimeout(timer);
+  }, [undoCard]);
 
   /** Switch the flashcard element between the course deck and the AI deck. */
   function openDeck(mode: "pdf" | "ai", cards: FlashCard[] = aiCards) {
@@ -799,64 +831,177 @@ export default function Home() {
     setFlashcardFlipped(false);
   }
 
+  const flashAbort = useRef<AbortController | null>(null);
+  const spendingAbort = useRef<AbortController | null>(null);
+
+  /** Cards arrive one at a time: the first is studyable within about a second. */
   async function generateFlashcards() {
+    if (flashAiLoading) { flashAbort.current?.abort(); return; }
+    const controller = new AbortController();
+    flashAbort.current = controller;
     setFlashAiLoading(true);
     setFlashAiError("");
     setFlashAiNotice("");
-    try {
-      const res = await fetch("/api/organise", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "flashcards", topic: flashAiTopic, notes: flashAiNotes }),
-      });
-      let data: any = null;
-      try { data = await res.json(); } catch { throw new Error("The server sent back something unreadable. Please try again."); }
-      if (!res.ok) throw new Error(data?.error || "Request failed");
+    setFlashAiCount(0);
 
-      const fallbackTopic = flashAiTopic.trim().slice(0, 60) || "AI generated";
-      const incoming: FlashCard[] = (Array.isArray(data?.cards) ? data.cards : [])
-        .map((c: any) => ({ topic: String(c?.topic || "").trim() || fallbackTopic, question: String(c?.question || "").trim(), answer: String(c?.answer || "").trim() }))
-        .filter((c: FlashCard) => c.question && c.answer);
-      if (incoming.length === 0) throw new Error("The AI didn't return usable flashcards. Try a clearer topic or add some notes.");
+    const fallbackTopic = flashAiTopic.trim().slice(0, 60) || "AI generated";
+    const working: FlashCard[] = [...aiCards];
+    const startLen = working.length;
+    const seen = new Set(working.map((c) => c.question.toLowerCase()));
+    let buffer = "";
+    let committed = startLen;
+    let shown = false;
+    let duplicates = 0;
+    let streamError = "";
 
-      const seen = new Set(aiCards.map((c) => c.question.toLowerCase()));
-      const fresh = incoming.filter((c) => !seen.has(c.question.toLowerCase()));
-      if (fresh.length === 0) throw new Error("Those cards are already in your AI deck. Try a different topic.");
-
-      const merged = [...aiCards, ...fresh];
-      setAiCards(merged);
-      openDeck("ai", merged);
-      setFlashcardIndex(aiCards.length); // land on the first new card
-      setFlashAiNotice(`Added ${fresh.length} card${fresh.length === 1 ? "" : "s"} to your AI deck. They're ready to study above.`);
-      if (typeof window !== "undefined") {
-        window.requestAnimationFrame(() => flashcardCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    const commit = () => {
+      if (working.length === committed) return;
+      const snapshot = [...working];
+      setAiCards(snapshot);
+      setFlashAiCount(snapshot.length - startLen);
+      if (!shown) {
+        shown = true;
+        openDeck("ai", snapshot);
+        setFlashcardIndex(startLen); // land on the first new card
+        if (typeof window !== "undefined") {
+          window.requestAnimationFrame(() => flashcardCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        }
       }
+      committed = snapshot.length;
+    };
+
+    const take = (line: string) => {
+      const t = line.trim();
+      if (!t.startsWith("{")) return;
+      let obj: any;
+      try { obj = JSON.parse(t); } catch { return; }
+      if (obj?.error) { streamError = String(obj.error); return; }
+      const card: FlashCard = {
+        topic: String(obj?.topic || "").trim() || fallbackTopic,
+        question: String(obj?.question || "").trim(),
+        answer: String(obj?.answer || "").trim(),
+      };
+      if (!card.question || !card.answer) return;
+      if (seen.has(card.question.toLowerCase())) { duplicates++; return; }
+      seen.add(card.question.toLowerCase());
+      working.push(card);
+    };
+
+    try {
+      await streamFromApi({ action: "flashcards", topic: flashAiTopic, notes: flashAiNotes }, (text) => {
+        buffer += text;
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+        lines.forEach(take);
+        commit();
+      }, controller.signal);
     } catch (e: any) {
-      setFlashAiError(e?.message || "Failed to generate flashcards.");
+      if (!controller.signal.aborted) streamError = streamError || e?.message || "Failed to generate flashcards.";
     } finally {
+      take(buffer); // a card that was completely written just before the end or a stop
+      commit();
+      const added = working.length - startLen;
+      if (controller.signal.aborted) {
+        if (added > 0) setFlashAiNotice(`Stopped. ${added} card${added === 1 ? "" : "s"} added to your AI deck.`);
+      } else if (added === 0) {
+        setFlashAiError(streamError || (duplicates > 0 ? "Those cards are already in your AI deck. Try a different topic." : "The AI didn't return usable flashcards. Try a clearer topic or add some notes."));
+      } else {
+        setFlashAiNotice(`Added ${added} card${added === 1 ? "" : "s"} to your AI deck. They're ready to study above.${streamError ? " (The AI stopped early.)" : ""}`);
+      }
+      if (flashAbort.current === controller) flashAbort.current = null;
       setFlashAiLoading(false);
     }
   }
 
+  /** The analysis is written live as the AI produces it. */
   async function analyzeSpending(payload: Record<string, unknown>) {
+    if (spendingAiLoading) { spendingAbort.current?.abort(); return; }
+    const controller = new AbortController();
+    spendingAbort.current = controller;
     setSpendingAiLoading(true);
     setSpendingAi("");
     setSpendingAiError("");
+    let text = "";
+    let frame = 0;
+    const show = () => { frame = 0; setSpendingAi(text); };
     try {
-      const res = await fetch("/api/organise", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "spending", data: payload }),
-      });
-      let data: any = null;
-      try { data = await res.json(); } catch { throw new Error("The server sent back something unreadable. Please try again."); }
-      if (!res.ok) throw new Error(data?.error || "Request failed");
-      setSpendingAi(data.result || "No analysis returned.");
+      await streamFromApi({ action: "spending", data: payload }, (t) => {
+        text += t;
+        if (!frame) frame = requestAnimationFrame(show);
+      }, controller.signal);
+      if (!text.trim()) setSpendingAiError("The AI returned an empty answer. Please try again.");
     } catch (e: any) {
-      setSpendingAiError(e?.message || "Could not get insights.");
+      if (!controller.signal.aborted) {
+        setSpendingAiError(text ? "The reply was cut off. Press Analyze again to retry." : e?.message || "Could not get insights.");
+      }
     } finally {
+      if (frame) cancelAnimationFrame(frame);
+      setSpendingAi(text);
+      if (spendingAbort.current === controller) spendingAbort.current = null;
       setSpendingAiLoading(false);
     }
+  }
+
+  function deleteCurrentCard() {
+    if (flashAiLoading || currentFlashcardIndex === undefined) return;
+    const position = Math.min(flashcardIndex, filteredFlashcardIndices.length - 1);
+    const card = activeDeck[currentFlashcardIndex];
+    const remaining = filteredFlashcardIndices.length - 1;
+    let resetTopic = remaining <= 0;
+
+    if (courseMode) {
+      setHiddenCourse((h) => (h.includes(cardKey(card)) ? h : [...h, cardKey(card)]));
+      setUndoCard({ mode: "pdf", card, aiIndex: -1, position });
+    } else {
+      const idx = currentFlashcardIndex;
+      const rest = aiCards.filter((_, i) => i !== idx);
+      setAiCards(rest);
+      setUndoCard({ mode: "ai", card, aiIndex: idx, position });
+      if (rest.length === 0) {
+        setDeckMode("pdf");
+        setFlashcardOrder(NOVUS_FLASHCARDS.map((_, i) => i));
+        resetTopic = true;
+      } else {
+        setFlashcardOrder((order) => order.filter((i) => i !== idx).map((i) => (i > idx ? i - 1 : i)));
+      }
+    }
+    if (resetTopic) setFlashcardTopic("All topics");
+    setFlashcardIndex(Math.max(0, Math.min(position, remaining - 1)));
+    setFlashcardFlipped(false);
+  }
+
+  function undoDelete() {
+    const u = undoCard;
+    if (!u) return;
+    setUndoCard(null);
+    if (u.mode === "pdf") {
+      setHiddenCourse((h) => h.filter((k) => k !== cardKey(u.card)));
+      setFlashcardIndex(u.position);
+    } else {
+      const idx = Math.min(u.aiIndex, aiCards.length);
+      const next = [...aiCards.slice(0, idx), u.card, ...aiCards.slice(idx)];
+      setAiCards(next);
+      if (deckMode !== "ai" || aiCards.length === 0) {
+        openDeck("ai", next);
+        setFlashcardIndex(idx);
+      } else {
+        setFlashcardTopic("All topics");
+        setFlashcardOrder((order) => {
+          const shifted = order.map((i) => (i >= idx ? i + 1 : i));
+          shifted.splice(Math.min(u.position, shifted.length), 0, idx);
+          return shifted;
+        });
+        setFlashcardIndex(u.position);
+      }
+    }
+    setFlashcardFlipped(false);
+  }
+
+  function restoreCourseCards() {
+    setHiddenCourse([]);
+    setUndoCard(null);
+    setFlashcardIndex(0);
+    setFlashcardFlipped(false);
   }
 
   /* ==================================================
@@ -2287,7 +2432,7 @@ History presentation due Monday.`}
                     <div className="rounded-2xl border bg-white p-6 shadow-sm"><h3 className="text-xl font-bold">6-month spending trend</h3><p className="mt-1 text-sm text-slate-500">Monthly totals, including the current month</p><div className="mt-5 flex h-44 items-end gap-2">{sixMonthTrend.map((m)=><div key={m.key} className="flex h-full flex-1 flex-col justify-end"><div className="mb-1 text-center text-[10px] text-slate-500">{m.total?`₹${Math.round(m.total/1000*10)/10}k`:"—"}</div><div className="w-full rounded-t-md bg-emerald-500" style={{height:`${m.total?Math.max(4,(m.total/trendMax)*75):2}%`,opacity:m.key===monthKey?1:.65}}/><div className="mt-2 text-center text-xs text-slate-500">{m.label}</div></div>)}</div></div>
                   </div>
                   <div className="mt-5 rounded-2xl border bg-amber-50/60 p-6"><h3 className="text-xl font-bold">Smart saving suggestions</h3><p className="mt-1 text-sm text-slate-600">Simple ideas based on your actual spending.</p><ul className="mt-4 space-y-3">{savingTips.map((tip,i)=><li key={i} className="flex gap-3 text-sm leading-relaxed"><span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-100 font-semibold text-amber-700">{i+1}</span><span>{tip}</span></li>)}</ul></div>
-                  <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-xl font-bold">AI spending coach</h3><p className="mt-1 text-sm text-slate-600">Insights from this month’s expenses and budget.</p></div><button disabled={spendingAiLoading} onClick={()=>analyzeSpending({budget:monthlyBudget,month:monthKey,expenses:monthExpenses,spent,remaining,categoryTotals})} className="rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white disabled:opacity-50">{spendingAiLoading?"Analyzing…":spendingAi?"Analyze again":"Analyze my spending"}</button></div>{spendingAiLoading&&<AiSkeleton lines={5}/>}{spendingAiError&&!spendingAiLoading&&<div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{spendingAiError}</div>}{spendingAi&&!spendingAiLoading&&<div className="mt-4 rounded-xl border border-emerald-200 bg-white p-5 shadow-sm"><RichText text={spendingAi}/></div>}</div>
+                  <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/50 p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-xl font-bold">AI spending coach</h3><p className="mt-1 text-sm text-slate-600">Insights from this month’s expenses and budget.</p></div><button onClick={()=>analyzeSpending({budget:monthlyBudget,month:monthKey,expenses:monthExpenses,spent,remaining,categoryTotals})} className="rounded-xl bg-emerald-700 px-4 py-3 font-semibold text-white">{spendingAiLoading?"■ Stop":spendingAi?"Analyze again":"Analyze my spending"}</button></div>{spendingAiLoading&&!spendingAi&&<AiSkeleton lines={5}/>}{spendingAiError&&!spendingAiLoading&&<div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{spendingAiError}</div>}{spendingAi&&<div className="mt-4 rounded-xl border border-emerald-200 bg-white p-5 shadow-sm"><RichText text={spendingAi} streaming={spendingAiLoading}/></div>}</div>
                   <div className="mt-5 rounded-2xl border bg-white p-6 shadow-sm">
                     <div className="flex items-center justify-between"><h3 className="text-xl font-bold">Transaction history</h3><span className="text-sm text-slate-500">{expenses.length} total</span></div>
                     {expenses.length === 0 ? <p className="mt-4 text-sm text-slate-500">No expenses recorded yet. Add your first transaction above.</p> : <div className="mt-4 divide-y">{expenses.slice().sort((a,b)=>b.date.localeCompare(a.date)).map((expense) => <div key={expense.id} className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><p className="truncate font-semibold">{expense.title}</p><p className="text-xs text-slate-500">{expense.category} · {expense.date}</p></div><div className="flex items-center gap-3"><span className="font-semibold">−₹{expense.amount.toLocaleString("en-IN", {maximumFractionDigits:2})}</span><button onClick={()=>setExpenses((current)=>current.filter((e)=>e.id!==expense.id))} aria-label={`Delete ${expense.title}`} className="rounded-lg px-2 py-1 text-slate-400 hover:bg-red-50 hover:text-red-500">✕</button></div></div>)}</div>}
@@ -2305,17 +2450,20 @@ History presentation due Monday.`}
           <section className="mx-auto max-w-5xl">
             <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div><p className="text-xs font-bold uppercase tracking-widest text-violet-600">Active recall · AI Modules 1 & 2</p><h2 className="mt-2 text-4xl font-bold tracking-tight">Flashcards</h2><p className="mt-2 text-slate-500">Study the concepts, flip to reveal, and move at your own pace.</p></div>
-              <div className="rounded-2xl bg-violet-50 px-4 py-3 text-sm font-medium text-violet-700">{filteredFlashcardIndices.length} cards · {deckMode==="ai"&&aiCards.length>0?"AI generated":"PDF-based"}</div>
+              <div className="rounded-2xl bg-violet-50 px-4 py-3 text-sm font-medium text-violet-700">{filteredFlashcardIndices.length} card{filteredFlashcardIndices.length===1?"":"s"} · {deckMode==="ai"&&aiCards.length>0?"AI generated":"PDF-based"}</div>
             </div>
             <div className="mb-5 inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1" role="tablist" aria-label="Choose a flashcard deck">
-              <button role="tab" aria-selected={deckMode==="pdf"||aiCards.length===0} onClick={()=>openDeck("pdf")} className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${deckMode==="pdf"||aiCards.length===0?"bg-white text-violet-700 shadow-sm":"text-slate-500 hover:text-slate-900"}`}>Course deck · {NOVUS_FLASHCARDS.length}</button>
+              <button role="tab" aria-selected={deckMode==="pdf"||aiCards.length===0} onClick={()=>openDeck("pdf")} className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${deckMode==="pdf"||aiCards.length===0?"bg-white text-violet-700 shadow-sm":"text-slate-500 hover:text-slate-900"}`}>Course deck · {visibleCourseCount}</button>
               <button role="tab" aria-selected={deckMode==="ai"&&aiCards.length>0} disabled={aiCards.length===0} onClick={()=>openDeck("ai")} className={`rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed ${deckMode==="ai"&&aiCards.length>0?"bg-white text-violet-700 shadow-sm":"text-slate-500 hover:text-slate-900"}`}>✨ My AI deck · {aiCards.length}</button>
             </div>
+            {courseMode&&deletedCourseCount>0&&<button onClick={restoreCourseCards} className="mb-5 ml-3 text-sm font-semibold text-violet-700 underline">Restore {deletedCourseCount} deleted card{deletedCourseCount===1?"":"s"}</button>}
             <div className="mb-5 flex flex-wrap items-center gap-3">
               <select value={flashcardTopic} onChange={(e) => {setFlashcardTopic(e.target.value);setFlashcardIndex(0);setFlashcardFlipped(false);}} className="rounded-xl border bg-white px-4 py-3 text-sm">{flashcardTopics.map((topic) => <option key={topic}>{topic}</option>)}</select>
               <button onClick={() => {setFlashcardOrder(activeDeck.map((_,i)=>i).sort(()=>Math.random()-0.5));setFlashcardIndex(0);setFlashcardFlipped(false);}} className="rounded-xl border bg-white px-4 py-3 text-sm font-semibold hover:bg-slate-50">↻ Shuffle cards</button>
               <button onClick={() => {setFlashcardOrder(activeDeck.map((_,i)=>i));setFlashcardTopic("All topics");setFlashcardIndex(0);setFlashcardFlipped(false);}} className="rounded-xl border bg-white px-4 py-3 text-sm font-semibold hover:bg-slate-50">Reset deck</button>
+              <button onClick={deleteCurrentCard} disabled={flashAiLoading||filteredFlashcardIndices.length===0} aria-label="Delete this flashcard" className="rounded-xl border border-red-200 bg-white px-4 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40">🗑 Delete card</button>
             </div>
+            {undoCard&&<div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><span>Card deleted{undoCard.mode==="pdf"?" from the course deck":""}.</span><button onClick={undoDelete} className="font-semibold underline">Undo</button></div>}
             <div ref={flashcardCardRef} className="scroll-mt-28">{filteredFlashcardIndices.length > 0 && currentFlashcardIndex !== undefined ? (<div>
               <div className="mb-3 flex items-center justify-between text-sm text-slate-500"><span>{flashcardIndex+1} / {filteredFlashcardIndices.length}</span><span>{activeDeck[currentFlashcardIndex].topic}</span></div>
               <button onClick={() => setFlashcardFlipped((v)=>!v)} className="novus-card-face group min-h-[340px] w-full rounded-3xl border border-violet-100 bg-white p-8 text-left shadow-sm transition hover:shadow-lg sm:p-12">
@@ -2324,8 +2472,8 @@ History presentation due Monday.`}
               </button>
               <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-violet-500 transition-all" style={{width:`${((flashcardIndex+1)/filteredFlashcardIndices.length)*100}%`}} /></div>
               <div className="mt-5 flex items-center justify-between gap-3"><button disabled={flashcardIndex===0} onClick={()=>{setFlashcardIndex((i)=>Math.max(0,i-1));setFlashcardFlipped(false);}} className="rounded-xl border bg-white px-5 py-3 font-semibold disabled:opacity-40">← Previous</button><button onClick={()=>setFlashcardFlipped((v)=>!v)} className="rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white hover:bg-violet-700">{flashcardFlipped?"Hide answer":"Reveal answer"}</button><button disabled={flashcardIndex>=filteredFlashcardIndices.length-1} onClick={()=>{setFlashcardIndex((i)=>Math.min(filteredFlashcardIndices.length-1,i+1));setFlashcardFlipped(false);}} className="rounded-xl border bg-white px-5 py-3 font-semibold disabled:opacity-40">Next →</button></div>
-            </div>) : <div className="rounded-2xl border bg-white p-8 text-center text-slate-500">No cards in this topic.</div>}</div>
-            <div className="mt-8 rounded-3xl border border-violet-200 bg-violet-50/50 p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-xl font-bold">AI flashcard generator</h3><p className="mt-1 text-sm text-slate-600">Create cards from a topic or your notes. They appear in the flashcard deck above, ready to flip.</p></div>{aiCards.length>0&&<button onClick={()=>{if(window.confirm("Remove all "+aiCards.length+" AI-generated cards?")){setAiCards([]);openDeck("pdf",[]);setFlashAiNotice("");}}} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Clear AI deck ({aiCards.length})</button>}</div><input value={flashAiTopic} onChange={e=>setFlashAiTopic(e.target.value)} placeholder="Topic (e.g. PN junction diode)" className="mt-4 w-full rounded-xl border p-3"/><textarea value={flashAiNotes} onChange={e=>setFlashAiNotes(e.target.value)} placeholder="Optional notes…" rows={4} className="mt-3 w-full rounded-xl border p-3"/><button disabled={flashAiLoading||(!flashAiTopic.trim()&&!flashAiNotes.trim())} onClick={generateFlashcards} className="mt-3 rounded-xl bg-violet-700 px-5 py-3 font-semibold text-white disabled:opacity-50">{flashAiLoading?"Creating cards…":"✨ Generate flashcards"}</button>{flashAiLoading&&<AiSkeleton lines={3}/>}{flashAiError&&!flashAiLoading&&<div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{flashAiError}</div>}{flashAiNotice&&!flashAiLoading&&<div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><span>{flashAiNotice}</span><button onClick={()=>flashcardCardRef.current?.scrollIntoView({behavior:"smooth",block:"start"})} className="font-semibold underline">Study now ↑</button></div>}</div>
+            </div>) : <div className="rounded-2xl border bg-white p-8 text-center text-slate-500">{courseMode&&deletedCourseCount>0&&flashcardTopic==="All topics"?"You've deleted every card in this deck. Use Restore above to bring them back.":"No cards in this topic."}</div>}</div>
+            <div className="mt-8 rounded-3xl border border-violet-200 bg-violet-50/50 p-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-xl font-bold">AI flashcard generator</h3><p className="mt-1 text-sm text-slate-600">Create cards from a topic or your notes. They appear in the flashcard deck above, ready to flip.</p></div>{aiCards.length>0&&<button onClick={()=>{if(window.confirm("Remove all "+aiCards.length+" AI-generated cards?")){setAiCards([]);openDeck("pdf",[]);setFlashAiNotice("");setUndoCard(null);}}} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Clear AI deck ({aiCards.length})</button>}</div><input value={flashAiTopic} onChange={e=>setFlashAiTopic(e.target.value)} placeholder="Topic (e.g. PN junction diode)" className="mt-4 w-full rounded-xl border p-3"/><textarea value={flashAiNotes} onChange={e=>setFlashAiNotes(e.target.value)} placeholder="Optional notes…" rows={4} className="mt-3 w-full rounded-xl border p-3"/><button disabled={!flashAiLoading&&!flashAiTopic.trim()&&!flashAiNotes.trim()} onClick={generateFlashcards} className="mt-3 rounded-xl bg-violet-700 px-5 py-3 font-semibold text-white disabled:opacity-50">{flashAiLoading?"■ Stop":"✨ Generate flashcards"}</button>{flashAiLoading&&<p role="status" className="mt-3 text-sm text-slate-600">{flashAiCount>0?`Writing cards… ${flashAiCount} ready to study above`:"Writing your first card…"}</p>}{flashAiLoading&&flashAiCount===0&&<AiSkeleton lines={3}/>}{flashAiError&&!flashAiLoading&&<div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{flashAiError}</div>}{flashAiNotice&&!flashAiLoading&&<div role="status" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"><span>{flashAiNotice}</span><button onClick={()=>flashcardCardRef.current?.scrollIntoView({behavior:"smooth",block:"start"})} className="font-semibold underline">Study now ↑</button></div>}</div>
             <div className="mt-8 rounded-2xl border bg-white p-5"><h3 className="font-bold">How to use this deck</h3><p className="mt-2 text-sm leading-6 text-slate-500">Read the question, answer from memory, then reveal the card. Filter by topic to focus on a module or concept. These cards are built from the two uploaded AI PDFs.</p></div>
           </section>
         )}
@@ -4344,7 +4492,41 @@ function parseRichBlocks(raw: string): RichBlock[] {
   return blocks;
 }
 
-function RichText({ text, className = "", align = "left", size = "sm" }: { text: string; className?: string; align?: "left" | "center"; size?: "sm" | "card" }) {
+/** Calls an AI action and hands over the text as it is written, so replies appear within about a second. */
+async function streamFromApi(body: Record<string, unknown>, onText: (text: string) => void, signal?: AbortSignal): Promise<void> {
+  const res = await fetch("/api/organise", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...body, stream: true }),
+    signal,
+  });
+
+  const type = res.headers.get("content-type") || "";
+  if (!res.ok || type.includes("application/json")) {
+    let data: any = null;
+    try { data = await res.json(); } catch { /* not JSON */ }
+    if (!res.ok) throw new Error(data?.error || "Request failed");
+    // A server that answered in one piece instead of streaming.
+    if (Array.isArray(data?.cards)) onText(data.cards.map((c: unknown) => JSON.stringify(c)).join("\n") + "\n");
+    else onText(String(data?.result ?? ""));
+    return;
+  }
+  if (!res.body) { onText(await res.text()); return; }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    if (value) onText(decoder.decode(value, { stream: true }));
+  }
+  const tail = decoder.decode();
+  if (tail) onText(tail);
+}
+
+const cardKey = (c: FlashCard) => `${c.topic}::${c.question}`;
+
+function RichText({ text, className = "", align = "left", size = "sm", streaming = false }: { text: string; className?: string; align?: "left" | "center"; size?: "sm" | "card"; streaming?: boolean }) {
   const blocks = parseRichBlocks(String(text ?? ""));
   const center = align === "center";
   const base = size === "card" ? "text-2xl font-semibold leading-snug text-slate-900 sm:text-3xl" : "text-sm leading-relaxed text-slate-700";
@@ -4430,6 +4612,12 @@ function RichText({ text, className = "", align = "left", size = "sm" }: { text:
             );
         }
       })}
+      {streaming && (
+        <div className="flex items-center gap-2 text-xs text-slate-500" role="status">
+          <span aria-hidden="true" className="novus-shimmer h-2 w-2 rounded-full bg-indigo-500" />
+          Writing…
+        </div>
+      )}
     </div>
   );
 }
@@ -4457,7 +4645,25 @@ function VisualLab() {
   const wave=(kind:string)=>Array.from({length:361},(_,i)=>{const x=i/360*4*Math.PI;let y=Math.sin(x); if(kind==='half') y=Math.max(0,y); if(kind==='full') y=Math.abs(y); if(kind==='bridge') y=Math.abs(y); if(kind==='filtered') y=0.45+0.18*Math.abs(Math.sin(x)); return `${i===0?'M':'L'} ${(i/360*620).toFixed(1)} ${(110-y*70).toFixed(1)}`}).join(' ');
   const binary=(Number(decimal)||0).toString(2);
   const [visualQuestion,setVisualQuestion]=useState(""); const [visualAnswer,setVisualAnswer]=useState(""); const [visualError,setVisualError]=useState(""); const [visualLoading,setVisualLoading]=useState(false);
-  async function askVisualAI(){setVisualLoading(true);setVisualAnswer("");setVisualError("");try{const context=`PN bias ${bias}; rectifier ${rectifier}; filter ${filter}; adder A=${a}, B=${b}, Cin=${cin}, sum=${sum}, carry=${carry}; gate inputs ${gateA},${gateB}; decimal ${decimal}, binary ${binary}.`;const res=await fetch("/api/organise",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"visual",context,question:visualQuestion||"Explain these current interactive states."})});const data=await res.json();if(!res.ok)throw new Error(data.error||"Request failed");setVisualAnswer(data.result||"No answer.");}catch(e:any){setVisualError(e.message||"Could not get explanation.");}finally{setVisualLoading(false);}}
+  const visualAbort=useRef<AbortController|null>(null);
+  async function askVisualAI(){
+    if(visualLoading){visualAbort.current?.abort();return;}
+    const controller=new AbortController();visualAbort.current=controller;
+    setVisualLoading(true);setVisualAnswer("");setVisualError("");
+    let text="";let frame=0;const show=()=>{frame=0;setVisualAnswer(text);};
+    try{
+      const context=`PN bias ${bias}; rectifier ${rectifier}; filter ${filter}; adder A=${a}, B=${b}, Cin=${cin}, sum=${sum}, carry=${carry}; gate inputs ${gateA},${gateB}; decimal ${decimal}, binary ${binary}.`;
+      await streamFromApi({action:"visual",context,question:visualQuestion||"Explain these current interactive states."},(t)=>{text+=t;if(!frame)frame=requestAnimationFrame(show);},controller.signal);
+      if(!text.trim())setVisualError("The AI returned an empty answer. Please try again.");
+    }catch(e:any){
+      if(!controller.signal.aborted)setVisualError(text?"The reply was cut off. Ask again to retry.":(e?.message||"Could not get explanation."));
+    }finally{
+      if(frame)cancelAnimationFrame(frame);
+      setVisualAnswer(text);
+      if(visualAbort.current===controller)visualAbort.current=null;
+      setVisualLoading(false);
+    }
+  }
 
   return <section className="space-y-6"><div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-violet-900 to-slate-900 p-8 text-white sm:p-12"><p className="text-xs font-bold uppercase tracking-[.25em] text-violet-200">NOVUS · INTERACTIVE VISUAL LAB</p><h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Electronics, made alive.</h2><p className="mt-4 max-w-2xl text-violet-100">Explore circuits by changing inputs, bias, and modes. Visuals are reconstructed from your PDFs—excluding the JPEG question sheet.</p><div className="mt-6 flex flex-wrap gap-2">{['Semiconductors','Rectifiers','Logic','Number systems'].map(x=><span key={x} className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm">{x}</span>)}</div></div>
     <div className="grid gap-5 xl:grid-cols-2">
@@ -4467,7 +4673,7 @@ function VisualLab() {
       <VisualLabCard title="Logic-gate playground" tag="Truth table"><div className="flex gap-3"><button type="button" onClick={()=>setGateA(1-gateA)} className="rounded-xl bg-slate-900 px-5 py-3 text-white">A = {gateA} · toggle</button><button type="button" onClick={()=>setGateB(1-gateB)} className="rounded-xl bg-slate-900 px-5 py-3 text-white">B = {gateB} · toggle</button></div><div className="mt-5 grid grid-cols-2 gap-3">{[['AND',gateA&gateB],['OR',gateA|gateB],['XOR',gateA^gateB],['NAND',1-(gateA&gateB)],['NOR',1-(gateA|gateB)],['XNOR',1-(gateA^gateB)]].map(([name,val]:any)=><div key={name} className="flex items-center justify-between rounded-xl border p-4"><span className="font-semibold">{name}</span><span className="rounded-lg bg-indigo-50 px-4 py-2 text-2xl font-black text-indigo-700">{val}</span></div>)}</div><table className="mt-5 w-full text-center text-sm"><thead><tr className="bg-slate-50"><th className="p-2">A</th><th>B</th><th>AND</th><th>OR</th><th>XOR</th></tr></thead><tbody>{[[0,0],[0,1],[1,0],[1,1]].map(([x,y])=><tr key={`${x}${y}`} className="border-t"><td className="p-2">{x}</td><td>{y}</td><td>{x&y}</td><td>{x|y}</td><td>{x^y}</td></tr>)}</tbody></table></VisualLabCard>
       <VisualLabCard title="Number-base converter" tag="Digital Circuits PDF"><label className="text-sm font-semibold">Decimal input</label><input value={decimal} onChange={e=>setDecimal(e.target.value)} type="number" className="mt-2 w-full rounded-xl border p-3"/><div className="mt-4 grid gap-3 sm:grid-cols-3"><div className="rounded-xl bg-slate-950 p-4 text-white"><p className="text-xs text-slate-400">Binary</p><p className="break-all text-2xl font-bold">{binary}</p></div><div className="rounded-xl bg-indigo-50 p-4"><p className="text-xs text-indigo-600">Octal</p><p className="text-2xl font-bold">{(Number(decimal)||0).toString(8)}</p></div><div className="rounded-xl bg-violet-50 p-4"><p className="text-xs text-violet-600">Hexadecimal</p><p className="text-2xl font-bold">{(Number(decimal)||0).toString(16).toUpperCase()}</p></div></div><p className="mt-3 text-sm text-slate-500">Live conversion for non-negative whole numbers. The PDF also illustrates fractional conversion and bit grouping.</p></VisualLabCard>
       <VisualLabCard title="1’s & 2’s complement" tag="Interactive"><label className="text-sm">Enter binary bits</label><input defaultValue="101101" id="complement-input" className="mt-2 w-full rounded-xl border p-3 font-mono"/><button type="button" onClick={()=>{const el=document.getElementById('complement-input') as HTMLInputElement; const bits=el.value.replace(/[^01]/g,'');const one=bits.split('').map(x=>x==='1'?'0':'1').join(''); alert(`1's complement: ${one}\n2's complement: ${(()=>{let carry=1,out='';for(let i=one.length-1;i>=0;i--){const bit=Number(one[i]);const sum=bit+carry;out=(sum%2)+out;carry=Math.floor(sum/2);}return out.padStart(bits.length,'0').slice(-bits.length);})()}`)}} className="mt-3 rounded-xl bg-indigo-600 px-4 py-3 font-semibold text-white">Calculate complements</button><p className="mt-4 rounded-xl bg-slate-50 p-3 text-sm text-slate-600">1’s complement flips every bit. 2’s complement adds 1 to the flipped bit pattern (fixed-width result shown).</p></VisualLabCard>
-    </div><VisualLabCard title="AI electronics tutor" tag="Gemini"><p className="text-sm text-slate-600">Ask about the concepts or interactive settings.</p><textarea value={visualQuestion} onChange={e=>setVisualQuestion(e.target.value)} placeholder="Why does reverse bias widen the depletion region?" rows={3} className="mt-3 w-full rounded-xl border p-3"/><button type="button" disabled={visualLoading} onClick={askVisualAI} className="mt-3 rounded-xl bg-indigo-700 px-5 py-3 font-semibold text-white disabled:opacity-50">{visualLoading?"Thinking…":"Ask AI tutor"}</button>{visualLoading&&<AiSkeleton lines={4}/>}{visualError&&!visualLoading&&<div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{visualError}</div>}{visualAnswer&&!visualLoading&&<div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-5"><RichText text={visualAnswer}/></div>}</VisualLabCard><div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-5 text-sm text-indigo-800"><b>Visual sources:</b> PN diode and VI curve concepts, rectifier and filtering waveforms, digital gates, adder logic, and number-base/complement operations were reconstructed from the uploaded PDFs. The JPEG question sheet was intentionally ignored.</div></section>;
+    </div><VisualLabCard title="AI electronics tutor" tag="Gemini"><p className="text-sm text-slate-600">Ask about the concepts or interactive settings.</p><textarea value={visualQuestion} onChange={e=>setVisualQuestion(e.target.value)} placeholder="Why does reverse bias widen the depletion region?" rows={3} className="mt-3 w-full rounded-xl border p-3"/><button type="button" onClick={askVisualAI} className="mt-3 rounded-xl bg-indigo-700 px-5 py-3 font-semibold text-white">{visualLoading?"■ Stop":"Ask AI tutor"}</button>{visualLoading&&!visualAnswer&&<AiSkeleton lines={4}/>}{visualError&&!visualLoading&&<div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{visualError}</div>}{visualAnswer&&<div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-5"><RichText text={visualAnswer} streaming={visualLoading}/></div>}</VisualLabCard><div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-5 text-sm text-indigo-800"><b>Visual sources:</b> PN diode and VI curve concepts, rectifier and filtering waveforms, digital gates, adder logic, and number-base/complement operations were reconstructed from the uploaded PDFs. The JPEG question sheet was intentionally ignored.</div></section>;
 }
 
 /* ==================================================
