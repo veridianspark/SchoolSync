@@ -2432,7 +2432,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Additional AI tools for Novus tabs (API key stays on the server).
-    if (["spending", "flashcards", "visual"].includes(body?.action)) {
+    if (["spending", "flashcards", "visual", "piano"].includes(body?.action)) {
       const action = body.action;
       const wantsStream = body.stream === true;
 
@@ -2557,6 +2557,119 @@ ${rules}`.trim();
       if (action === "visual") {
         maxTokens = 1400;
         prompt = `You are an electronics/digital-circuits tutor. Explain the concept in the context supplied. Be accurate, clear and student-friendly, reason step by step but concisely, and include equations or a small example where useful. Keep it under 220 words unless the question truly needs more.${FORMAT_RULES} Context: ${String(body.context ?? "").slice(0,3000)}. Question: ${String(body.question ?? "Explain this concept").slice(0,1000)}`;
+      }
+      if (action === "piano") {
+        const pianoMode = body?.mode === "lesson" ? "lesson" : "coach";
+
+        if (pianoMode === "lesson") {
+          const requestText = String(body?.request ?? "Beginner C major melody").trim().slice(0, 500);
+          const level = String(body?.level ?? "beginner").trim().slice(0, 40);
+          const system = `You are an encouraging, expert piano teacher.
+Create an interactive piano lesson using ONLY note names in the range C4 to C6 (specifically: C4, C#4, D4, D#4, E4, F4, F#4, G4, G#4, A4, A#4, B4, C5, C#5, D5, D#5, E5, F5, F#5, G5, G#5, A5, A#5, B5, C6). Use sharps (#), never flats (b).
+Return valid JSON matching:
+{
+  "title": "Short lesson title",
+  "level": "Beginner | Intermediate | Jazz/Chord",
+  "bpm": 85,
+  "focus": "1-sentence learning goal",
+  "coachTip": "2-sentence friendly tip on fingerings, rhythm, or musicality",
+  "steps": [
+    { "notes": ["C4"], "label": "C4", "hint": "Thumb (1)" }
+  ]
+}
+Include 8 to 24 steps. Each step's "notes" array has 1 note for melody or 2 to 4 notes for a chord.`;
+
+          try {
+            const response = await runAi({
+              ...FAST,
+              system,
+              prompt: `Student level: ${level}. Lesson request: ${requestText}`,
+              json: true,
+              temperature: 0.4,
+              maxTokens: 2000,
+              schema: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  level: { type: Type.STRING },
+                  bpm: { type: Type.NUMBER },
+                  focus: { type: Type.STRING },
+                  coachTip: { type: Type.STRING },
+                  steps: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        notes: { type: Type.ARRAY, items: { type: Type.STRING } },
+                        label: { type: Type.STRING },
+                        hint: { type: Type.STRING },
+                      },
+                      required: ["notes", "label"],
+                    },
+                  },
+                },
+                required: ["title", "level", "bpm", "focus", "coachTip", "steps"],
+              },
+            });
+
+            let parsed: any = null;
+            try {
+              parsed = JSON.parse(stripCodeFences(response.text));
+            } catch {
+              parsed = null;
+            }
+
+            const VALID_NOTES = new Set([
+              "C4","C#4","D4","D#4","E4","F4","F#4","G4","G#4","A4","A#4","B4",
+              "C5","C#5","D5","D#5","E5","F5","F#5","G5","G#5","A5","A#5","B5","C6"
+            ]);
+            const rawSteps = Array.isArray(parsed?.steps) ? parsed.steps : [];
+            const steps = rawSteps
+              .map((s: any) => {
+                const notes = (Array.isArray(s?.notes) ? s.notes : [])
+                  .map((n: unknown) => String(n ?? "").trim().toUpperCase())
+                  .filter((n: string) => VALID_NOTES.has(n));
+                if (notes.length === 0) return null;
+                return {
+                  notes,
+                  label: String(s?.label || notes.join("+")).slice(0, 40),
+                  hint: s?.hint ? String(s.hint).slice(0, 60) : undefined,
+                };
+              })
+              .filter(Boolean)
+              .slice(0, 32);
+
+            if (steps.length === 0) {
+              return NextResponse.json(
+                { error: "The AI didn't return playable piano notes. Please try another prompt." },
+                { status: 502 }
+              );
+            }
+
+            return NextResponse.json({
+              lesson: {
+                title: String(parsed?.title || requestText).slice(0, 80),
+                level: String(parsed?.level || level).slice(0, 40),
+                bpm: Math.min(160, Math.max(50, Number(parsed?.bpm) || 85)),
+                focus: String(parsed?.focus || "Practice accuracy and steady rhythm.").slice(0, 200),
+                coachTip: String(parsed?.coachTip || "Keep your wrists relaxed and aim for an even touch.").slice(0, 350),
+                steps,
+              },
+              provider: response.provider,
+            });
+          } catch (error: any) {
+            const reason = reasonOf(error);
+            console.error("AI piano lesson error:", { reason, message: sanitize(error?.message) });
+            return NextResponse.json({ error: aiUserMessage(reason), reason }, { status: aiStatusFor(reason) });
+          }
+        }
+
+        maxTokens = 1000;
+        const recentNotes = String(body?.recentNotes ?? "none").slice(0, 800);
+        const currentLesson = String(body?.currentLesson ?? "Free Play").slice(0, 200);
+        const stats = String(body?.stats ?? "").slice(0, 300);
+        const question = String(body?.question ?? "Give me feedback on what I just played and what to practice next.").slice(0, 800);
+        prompt = `You are a warm, practical AI piano coach. Help the student improve on laptop keyboard or MIDI piano. Keep your reply concise (under 180 words), actionable, and encouraging.${FORMAT_RULES} Current mode/lesson: ${currentLesson}. Recent notes played: ${recentNotes}. Practice stats: ${stats}. Student question: ${question}`;
       }
 
       try {

@@ -711,7 +711,8 @@ const NOVUS_FLASHCARDS: { topic: string; question: string; answer: string }[] = 
 export default function Home() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [activeView, setActiveView] = useState<"landing" | "dashboard" | "spending" | "flashcards" | "visuals" | "meetup" | "pomodoro">("landing");
+  const [activeView, setActiveView] = useState<"landing" | "dashboard" | "spending" | "flashcards" | "visuals" | "funlab" | "pomodoro">("landing");
+  const [funLabTab, setFunLabTab] = useState<"piano" | "meetup">("piano");
   const [darkMode, setDarkMode] = useState(false);
   const [flashcardIndex, setFlashcardIndex] = useState(0);
   const [flashcardFlipped, setFlashcardFlipped] = useState(false);
@@ -1501,12 +1502,12 @@ export default function Home() {
     );
   }
 
-  const navItems: ["dashboard" | "spending" | "flashcards" | "visuals" | "meetup" | "pomodoro", string][] = [
+  const navItems: ["dashboard" | "spending" | "flashcards" | "visuals" | "funlab" | "pomodoro", string][] = [
     ["dashboard", "Workspace"],
     ["spending", "Spending"],
     ["flashcards", "Flashcards"],
     ["visuals", "Visual Lab"],
-    ["meetup", "Meetup"],
+    ["funlab", "Fun Lab (experimental)"],
     ["pomodoro", "Pomodoro"],
   ];
 
@@ -1717,11 +1718,11 @@ export default function Home() {
                 <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm text-indigo-100 backdrop-blur"><span className="h-2 w-2 rounded-full bg-emerald-400"/> Your student life, in one place</div>
                 <h2 className="text-5xl font-black tracking-tight sm:text-7xl">Make room for<br/><span className="bg-gradient-to-r from-indigo-300 via-violet-200 to-fuchsia-200 bg-clip-text text-transparent">what matters.</span></h2>
                 <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">Meet Novus — a smarter workspace for your studies, plans, focus sessions and everyday decisions.</p>
-                <div className="mt-9 flex flex-wrap gap-3"><button onClick={() => setActiveView("dashboard")} className="rounded-xl bg-white px-6 py-3 font-bold text-slate-950 shadow-lg transition hover:-translate-y-0.5">Open workspace ↗</button><button onClick={() => setActiveView("meetup")} className="rounded-xl border border-white/25 bg-white/10 px-6 py-3 font-semibold text-white backdrop-blur transition hover:bg-white/15">Plan a meetup</button></div>
+                <div className="mt-9 flex flex-wrap gap-3"><button onClick={() => setActiveView("dashboard")} className="rounded-xl bg-white px-6 py-3 font-bold text-slate-950 shadow-lg transition hover:-translate-y-0.5">Open workspace ↗</button><button onClick={() => { setFunLabTab("meetup"); setActiveView("funlab"); }} className="rounded-xl border border-white/25 bg-white/10 px-6 py-3 font-semibold text-white backdrop-blur transition hover:bg-white/15">Plan a meetup</button></div>
               </div>
               <div className="relative mt-16 grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {[ ["dashboard","✦","Smart dashboard","Organise your day"],["spending","◈","Spending","Track your budget"],["flashcards","▤","Flashcards","Learn actively"],["visuals","✧","Visual Lab","Explore ideas"],["meetup","⌖","Meetup","Find a fair meeting point"],["pomodoro","◷","Focus timer","Protect your focus"] ].map(([id,icon,name,desc]) => (
-                  <button key={id} onClick={() => setActiveView(id as any)} className="group rounded-2xl border border-white/10 bg-white/[0.07] p-5 text-left backdrop-blur-md transition hover:-translate-y-1 hover:border-white/25 hover:bg-white/[0.12]">
+                  <button key={id} onClick={() => { if (id === "meetup") { setFunLabTab("meetup"); setActiveView("funlab"); } else { setActiveView(id as any); } }} className="group rounded-2xl border border-white/10 bg-white/[0.07] p-5 text-left backdrop-blur-md transition hover:-translate-y-1 hover:border-white/25 hover:bg-white/[0.12]">
                     <span className="text-2xl">{icon}</span><h3 className="mt-4 font-bold">{name}</h3><p className="mt-1 text-sm text-slate-300">{desc}</p><span className="mt-4 block text-sm text-indigo-200 opacity-0 transition group-hover:opacity-100">Open ↗</span>
                   </button>
                 ))}
@@ -2484,9 +2485,11 @@ History presentation due Monday.`}
         {activeView === "visuals" && <VisualLab />}
 
         {/* ==================================================
-            MEETUP TAB
+            FUN LAB (EXPERIMENTAL): AI PIANO + MEETUP
         ================================================== */}
-        {activeView === "meetup" && <MeetupTab />}
+        {activeView === "funlab" && (
+          <FunLabTab subTab={funLabTab} onSubTabChange={setFunLabTab} />
+        )}
 
         {/* ==================================================
             POMODORO TAB
@@ -4770,5 +4773,1324 @@ function TaskCard({
         </button>
       </div>
     </div>
+  );
+}
+
+/* ==================================================
+   FUN LAB (EXPERIMENTAL): AI PIANO STUDIO + MEETUP
+================================================== */
+
+function FunLabTab({
+  subTab,
+  onSubTabChange,
+}: {
+  subTab: "piano" | "meetup";
+  onSubTabChange: (tab: "piano" | "meetup") => void;
+}) {
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center rounded-full bg-amber-100 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-800">
+            Experimental
+          </span>
+          <div>
+            <h2 className="text-lg font-bold tracking-tight">Fun Lab</h2>
+            <p className="text-xs text-slate-500">
+              Interactive AI experiments &amp; social tools inside Novus
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => onSubTabChange("piano")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              subTab === "piano"
+                ? "bg-white text-indigo-600 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            🎹 AI Piano Studio
+          </button>
+          <button
+            type="button"
+            onClick={() => onSubTabChange("meetup")}
+            className={`rounded-lg px-4 py-2 text-sm font-semibold transition ${
+              subTab === "meetup"
+                ? "bg-white text-indigo-600 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            ⌖ Meetup
+          </button>
+        </div>
+      </div>
+
+      {subTab === "piano" ? <PianoLab /> : <MeetupTab />}
+    </div>
+  );
+}
+
+type PianoKeyDef = {
+  note: string;
+  midi: number;
+  isBlack: boolean;
+  keyHint: string;
+  keyCode: string;
+  whiteIndex: number; // position among white keys (black keys sit between whiteIndex and whiteIndex+1)
+};
+
+type PianoLessonStep = {
+  notes: string[];
+  label: string;
+  hint?: string;
+};
+
+type PianoLesson = {
+  id: string;
+  title: string;
+  level: string;
+  bpm: number;
+  focus: string;
+  coachTip: string;
+  steps: PianoLessonStep[];
+};
+
+const PIANO_KEYS: PianoKeyDef[] = [
+  { note: "C4", midi: 60, isBlack: false, keyHint: "Z", keyCode: "KeyZ", whiteIndex: 0 },
+  { note: "C#4", midi: 61, isBlack: true, keyHint: "S", keyCode: "KeyS", whiteIndex: 0 },
+  { note: "D4", midi: 62, isBlack: false, keyHint: "X", keyCode: "KeyX", whiteIndex: 1 },
+  { note: "D#4", midi: 63, isBlack: true, keyHint: "D", keyCode: "KeyD", whiteIndex: 1 },
+  { note: "E4", midi: 64, isBlack: false, keyHint: "C", keyCode: "KeyC", whiteIndex: 2 },
+  { note: "F4", midi: 65, isBlack: false, keyHint: "V", keyCode: "KeyV", whiteIndex: 3 },
+  { note: "F#4", midi: 66, isBlack: true, keyHint: "G", keyCode: "KeyG", whiteIndex: 3 },
+  { note: "G4", midi: 67, isBlack: false, keyHint: "B", keyCode: "KeyB", whiteIndex: 4 },
+  { note: "G#4", midi: 68, isBlack: true, keyHint: "H", keyCode: "KeyH", whiteIndex: 4 },
+  { note: "A4", midi: 69, isBlack: false, keyHint: "N", keyCode: "KeyN", whiteIndex: 5 },
+  { note: "A#4", midi: 70, isBlack: true, keyHint: "J", keyCode: "KeyJ", whiteIndex: 5 },
+  { note: "B4", midi: 71, isBlack: false, keyHint: "M", keyCode: "KeyM", whiteIndex: 6 },
+  { note: "C5", midi: 72, isBlack: false, keyHint: "Q", keyCode: "KeyQ", whiteIndex: 7 },
+  { note: "C#5", midi: 73, isBlack: true, keyHint: "2", keyCode: "Digit2", whiteIndex: 7 },
+  { note: "D5", midi: 74, isBlack: false, keyHint: "W", keyCode: "KeyW", whiteIndex: 8 },
+  { note: "D#5", midi: 75, isBlack: true, keyHint: "3", keyCode: "Digit3", whiteIndex: 8 },
+  { note: "E5", midi: 76, isBlack: false, keyHint: "E", keyCode: "KeyE", whiteIndex: 9 },
+  { note: "F5", midi: 77, isBlack: false, keyHint: "R", keyCode: "KeyR", whiteIndex: 10 },
+  { note: "F#5", midi: 78, isBlack: true, keyHint: "5", keyCode: "Digit5", whiteIndex: 10 },
+  { note: "G5", midi: 79, isBlack: false, keyHint: "T", keyCode: "KeyT", whiteIndex: 11 },
+  { note: "G#5", midi: 80, isBlack: true, keyHint: "6", keyCode: "Digit6", whiteIndex: 11 },
+  { note: "A5", midi: 81, isBlack: false, keyHint: "Y", keyCode: "KeyY", whiteIndex: 12 },
+  { note: "A#5", midi: 82, isBlack: true, keyHint: "7", keyCode: "Digit7", whiteIndex: 12 },
+  { note: "B5", midi: 83, isBlack: false, keyHint: "U", keyCode: "KeyU", whiteIndex: 13 },
+  { note: "C6", midi: 84, isBlack: false, keyHint: "I", keyCode: "KeyI", whiteIndex: 14 },
+];
+
+const NOTE_NAMES_SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+function midiToNoteName(midi: number): string {
+  const octave = Math.floor(midi / 12) - 1;
+  return `${NOTE_NAMES_SHARP[midi % 12]}${octave}`;
+}
+
+function midiToFreq(midi: number): number {
+  return 440 * Math.pow(2, (midi - 69) / 12);
+}
+
+const STARTER_LESSONS: PianoLesson[] = [
+  {
+    id: "c-major-scale",
+    title: "C Major Scale (Up & Down)",
+    level: "Beginner",
+    bpm: 80,
+    focus: "Build smooth finger transitions across the white keys from C4 to C5.",
+    coachTip: "Keep your wrist level and relaxed. Try to connect each note smoothly without rushing.",
+    steps: [
+      { notes: ["C4"], label: "C4", hint: "Thumb (1)" },
+      { notes: ["D4"], label: "D4", hint: "Index (2)" },
+      { notes: ["E4"], label: "E4", hint: "Middle (3)" },
+      { notes: ["F4"], label: "F4", hint: "Thumb under (1)" },
+      { notes: ["G4"], label: "G4", hint: "Index (2)" },
+      { notes: ["A4"], label: "A4", hint: "Middle (3)" },
+      { notes: ["B4"], label: "B4", hint: "Ring (4)" },
+      { notes: ["C5"], label: "C5", hint: "Pinky (5)" },
+      { notes: ["B4"], label: "B4", hint: "Ring (4)" },
+      { notes: ["A4"], label: "A4", hint: "Middle (3)" },
+      { notes: ["G4"], label: "G4", hint: "Index (2)" },
+      { notes: ["F4"], label: "F4", hint: "Thumb (1)" },
+      { notes: ["E4"], label: "E4", hint: "Middle over (3)" },
+      { notes: ["D4"], label: "D4", hint: "Index (2)" },
+      { notes: ["C4"], label: "C4", hint: "Thumb (1)" },
+    ],
+  },
+  {
+    id: "ode-to-joy",
+    title: "Ode to Joy (Beethoven)",
+    level: "Beginner",
+    bpm: 92,
+    focus: "Play a classic stepwise melody using only five adjacent keys (C4–G4).",
+    coachTip: "Place your 5 fingers on C4, D4, E4, F4, G4 and keep them hovering over those keys.",
+    steps: [
+      { notes: ["E4"], label: "E4", hint: "Finger 3" },
+      { notes: ["E4"], label: "E4", hint: "Finger 3" },
+      { notes: ["F4"], label: "F4", hint: "Finger 4" },
+      { notes: ["G4"], label: "G4", hint: "Finger 5" },
+      { notes: ["G4"], label: "G4", hint: "Finger 5" },
+      { notes: ["F4"], label: "F4", hint: "Finger 4" },
+      { notes: ["E4"], label: "E4", hint: "Finger 3" },
+      { notes: ["D4"], label: "D4", hint: "Finger 2" },
+      { notes: ["C4"], label: "C4", hint: "Finger 1" },
+      { notes: ["C4"], label: "C4", hint: "Finger 1" },
+      { notes: ["D4"], label: "D4", hint: "Finger 2" },
+      { notes: ["E4"], label: "E4", hint: "Finger 3" },
+      { notes: ["E4"], label: "E4", hint: "Finger 3" },
+      { notes: ["D4"], label: "D4", hint: "Finger 2" },
+      { notes: ["D4"], label: "D4", hint: "Hold" },
+    ],
+  },
+  {
+    id: "pop-chords",
+    title: "4-Chord Pop Progression (C–G–Am–F)",
+    level: "Chords",
+    bpm: 75,
+    focus: "Learn the four triads behind hundreds of modern pop songs.",
+    coachTip: "Press all 3 notes of each chord together cleanly, or roll them gently from bottom to top.",
+    steps: [
+      { notes: ["C4", "E4", "G4"], label: "C Major", hint: "1 - 3 - 5" },
+      { notes: ["G4", "B4", "D5"], label: "G Major", hint: "1 - 3 - 5" },
+      { notes: ["A4", "C5", "E5"], label: "A Minor", hint: "1 - 3 - 5" },
+      { notes: ["F4", "A4", "C5"], label: "F Major", hint: "1 - 3 - 5" },
+      { notes: ["C4", "E4", "G4"], label: "C Major", hint: "Resolve home" },
+    ],
+  },
+  {
+    id: "fur-elise",
+    title: "Für Elise (Opening Motif)",
+    level: "Intermediate",
+    bpm: 96,
+    focus: "Practice alternating black and white keys (E5 and D#5) with control.",
+    coachTip: "Use your ring/middle fingers lightly between E5 (E) and D#5 (3) so it flows effortlessly.",
+    steps: [
+      { notes: ["E5"], label: "E5", hint: "Key E" },
+      { notes: ["D#5"], label: "D#5", hint: "Key 3" },
+      { notes: ["E5"], label: "E5", hint: "Key E" },
+      { notes: ["D#5"], label: "D#5", hint: "Key 3" },
+      { notes: ["E5"], label: "E5", hint: "Key E" },
+      { notes: ["B4"], label: "B4", hint: "Key M" },
+      { notes: ["D5"], label: "D5", hint: "Key W" },
+      { notes: ["C5"], label: "C5", hint: "Key Q" },
+      { notes: ["A4"], label: "A4", hint: "Key N" },
+    ],
+  },
+];
+
+const SCALE_GUIDES: Record<string, string[]> = {
+  Off: [],
+  "C Major": ["C", "D", "E", "F", "G", "A", "B"],
+  "A Minor": ["A", "B", "C", "D", "E", "F", "G"],
+  "C Pentatonic": ["C", "D", "E", "G", "A"],
+  "C Blues": ["C", "D#", "F", "F#", "G", "A#"],
+};
+
+function PianoLab() {
+  const [lessons, setLessons] = useState<PianoLesson[]>(STARTER_LESSONS);
+  const [selectedLessonId, setSelectedLessonId] = useState<string>(STARTER_LESSONS[0].id);
+  const [practiceMode, setPracticeMode] = useState<"guided" | "freeplay">("guided");
+  const [stepIndex, setStepIndex] = useState(0);
+  const [stepHitNotes, setStepHitNotes] = useState<string[]>([]);
+  const [hitsCount, setHitsCount] = useState(0);
+  const [mistakesCount, setMistakesCount] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [lessonCompleted, setLessonCompleted] = useState(false);
+
+  const [activeNotes, setActiveNotes] = useState<Record<string, boolean>>({});
+  const [sustainOn, setSustainOn] = useState(false);
+  const [octaveShift, setOctaveShift] = useState(0); // -1, 0, +1 for laptop keyboard
+  const [volume, setVolume] = useState(0.65);
+  const [scaleGuide, setScaleGuide] = useState<string>("Off");
+  const [showKeyLabels, setShowKeyLabels] = useState(true);
+  const [metronomeOn, setMetronomeOn] = useState(false);
+  const [bpm, setBpm] = useState(85);
+  const [demoPlaying, setDemoPlaying] = useState(false);
+  const [recentPlayed, setRecentPlayed] = useState<string[]>([]);
+  const [lastPlayedLabel, setLastPlayedLabel] = useState<string>("Play any key or connect MIDI");
+
+  // Web MIDI state
+  const [midiSupported, setMidiSupported] = useState(false);
+  const [midiStatus, setMidiStatus] = useState<"disconnected" | "connected" | "error">("disconnected");
+  const [midiDevices, setMidiDevices] = useState<string[]>([]);
+  const [midiError, setMidiError] = useState("");
+
+  // AI Lesson & Coach state
+  const [aiLessonPrompt, setAiLessonPrompt] = useState("");
+  const [aiLessonLevel, setAiLessonLevel] = useState("Beginner");
+  const [aiLessonLoading, setAiLessonLoading] = useState(false);
+  const [aiLessonError, setAiLessonError] = useState("");
+
+  const [coachQuestion, setCoachQuestion] = useState("");
+  const [coachAnswer, setCoachAnswer] = useState("");
+  const [coachLoading, setCoachLoading] = useState(false);
+  const [coachError, setCoachError] = useState("");
+  const coachAbort = useRef<AbortController | null>(null);
+
+  // Audio refs
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const masterGainRef = useRef<GainNode | null>(null);
+  const activeVoicesRef = useRef<
+    Map<number, { stop: () => void; sustained: boolean }>
+  >(new Map());
+  const sustainRef = useRef(false);
+  const volumeRef = useRef(volume);
+  const demoTimerRef = useRef<number | null>(null);
+
+  const currentLesson = useMemo(
+    () => lessons.find((l) => l.id === selectedLessonId) || lessons[0],
+    [lessons, selectedLessonId]
+  );
+
+  const currentStep = currentLesson.steps[Math.min(stepIndex, Math.max(0, currentLesson.steps.length - 1))];
+
+  useEffect(() => {
+    volumeRef.current = volume;
+    if (masterGainRef.current && audioCtxRef.current) {
+      masterGainRef.current.gain.setTargetAtTime(volume, audioCtxRef.current.currentTime, 0.02);
+    }
+  }, [volume]);
+
+  useEffect(() => {
+    sustainRef.current = sustainOn;
+    if (!sustainOn) {
+      // Release any voices that were held only by sustain
+      activeVoicesRef.current.forEach((voice, midi) => {
+        if (voice.sustained) {
+          voice.stop();
+          activeVoicesRef.current.delete(midi);
+        }
+      });
+    }
+  }, [sustainOn]);
+
+  useEffect(() => {
+    setMidiSupported(typeof navigator !== "undefined" && typeof (navigator as any).requestMIDIAccess === "function");
+  }, []);
+
+  const ensureAudio = useCallback((): AudioContext | null => {
+    if (typeof window === "undefined") return null;
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!audioCtxRef.current) {
+      const ctx = new AudioCtx();
+      const master = ctx.createGain();
+      master.gain.value = volumeRef.current;
+      master.connect(ctx.destination);
+      audioCtxRef.current = ctx;
+      masterGainRef.current = master;
+    }
+    if (audioCtxRef.current.state === "suspended") {
+      audioCtxRef.current.resume().catch(() => {});
+    }
+    return audioCtxRef.current;
+  }, []);
+
+  const startVoice = useCallback(
+    (midi: number, velocity = 0.85) => {
+      const ctx = ensureAudio();
+      if (!ctx || !masterGainRef.current) return;
+
+      // Stop existing voice on same MIDI note
+      const prev = activeVoicesRef.current.get(midi);
+      if (prev) {
+        prev.stop();
+        activeVoicesRef.current.delete(midi);
+      }
+
+      const now = ctx.currentTime;
+      const freq = midiToFreq(midi);
+
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+
+      osc1.type = "triangle";
+      osc1.frequency.setValueAtTime(freq, now);
+
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(freq * 2, now);
+
+      const osc2Gain = ctx.createGain();
+      osc2Gain.gain.setValueAtTime(0.22, now);
+
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(Math.min(6000, freq * 6), now);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(400, freq * 2.2), now + 0.8);
+
+      const peak = Math.max(0.08, Math.min(1, velocity)) * 0.36;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(peak, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(peak * 0.45, now + 0.35);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+
+      osc1.connect(filter);
+      osc2.connect(osc2Gain);
+      osc2Gain.connect(filter);
+      filter.connect(gain);
+      gain.connect(masterGainRef.current);
+
+      osc1.start(now);
+      osc2.start(now);
+
+      let stopped = false;
+      const stop = () => {
+        if (stopped) return;
+        stopped = true;
+        const t = ctx.currentTime;
+        try {
+          gain.gain.cancelScheduledValues(t);
+          gain.gain.setValueAtTime(Math.max(0.0001, gain.gain.value), t);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+          osc1.stop(t + 0.25);
+          osc2.stop(t + 0.25);
+        } catch {}
+      };
+
+      activeVoicesRef.current.set(midi, { stop, sustained: false });
+    },
+    [ensureAudio]
+  );
+
+  const releaseVoice = useCallback((midi: number) => {
+    const voice = activeVoicesRef.current.get(midi);
+    if (!voice) return;
+    if (sustainRef.current) {
+      voice.sustained = true;
+    } else {
+      voice.stop();
+      activeVoicesRef.current.delete(midi);
+    }
+  }, []);
+
+  // Guided lesson evaluation
+  const checkGuidedNote = useCallback(
+    (noteName: string) => {
+      if (practiceMode !== "guided" || lessonCompleted || !currentStep) return;
+      const targets = currentStep.notes;
+      if (targets.includes(noteName)) {
+        setStepHitNotes((prev) => {
+          const next = prev.includes(noteName) ? prev : [...prev, noteName];
+          if (next.length >= targets.length) {
+            setHitsCount((h) => h + 1);
+            setStreak((s) => s + 1);
+            if (stepIndex + 1 >= currentLesson.steps.length) {
+              setLessonCompleted(true);
+            } else {
+              setStepIndex((i) => i + 1);
+            }
+            return [];
+          }
+          return next;
+        });
+      } else {
+        setMistakesCount((m) => m + 1);
+        setStreak(0);
+      }
+    },
+    [practiceMode, lessonCompleted, currentStep, stepIndex, currentLesson.steps.length]
+  );
+
+  const triggerNoteOn = useCallback(
+    (midi: number, velocity = 0.85, source: "key" | "mouse" | "midi" = "mouse") => {
+      const noteName = midiToNoteName(midi);
+      startVoice(midi, velocity);
+      setActiveNotes((prev) => ({ ...prev, [noteName]: true }));
+      setLastPlayedLabel(
+        `${noteName}${source === "midi" ? " (MIDI)" : source === "key" ? " (Keyboard)" : ""}`
+      );
+      setRecentPlayed((prev) => [...prev.slice(-19), noteName]);
+      checkGuidedNote(noteName);
+    },
+    [startVoice, checkGuidedNote]
+  );
+
+  const triggerNoteOff = useCallback(
+    (midi: number) => {
+      const noteName = midiToNoteName(midi);
+      releaseVoice(midi);
+      setActiveNotes((prev) => {
+        if (!prev[noteName]) return prev;
+        const copy = { ...prev };
+        delete copy[noteName];
+        return copy;
+      });
+    },
+    [releaseVoice]
+  );
+
+  // Refs for latest callbacks inside window/MIDI listeners
+  const noteOnRef = useRef(triggerNoteOn);
+  const noteOffRef = useRef(triggerNoteOff);
+  useEffect(() => {
+    noteOnRef.current = triggerNoteOn;
+    noteOffRef.current = triggerNoteOff;
+  }, [triggerNoteOn, triggerNoteOff]);
+
+  // Laptop keyboard listener
+  useEffect(() => {
+    const codeToBaseMidi = new Map<string, number>();
+    PIANO_KEYS.forEach((k) => codeToBaseMidi.set(k.keyCode, k.midi));
+    const heldCodes = new Map<string, number>();
+
+    const isTypingTarget = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target.isContentEditable;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) setSustainOn(true);
+        return;
+      }
+      if (e.code === "BracketLeft" && !e.repeat) {
+        setOctaveShift((o) => Math.max(-1, o - 1));
+        return;
+      }
+      if (e.code === "BracketRight" && !e.repeat) {
+        setOctaveShift((o) => Math.min(1, o + 1));
+        return;
+      }
+      const baseMidi = codeToBaseMidi.get(e.code);
+      if (baseMidi !== undefined && !e.repeat) {
+        e.preventDefault();
+        const shifted = baseMidi + octaveShift * 12;
+        heldCodes.set(e.code, shifted);
+        noteOnRef.current(shifted, 0.85, "key");
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space") {
+        setSustainOn(false);
+        return;
+      }
+      const midi = heldCodes.get(e.code);
+      if (midi !== undefined) {
+        heldCodes.delete(e.code);
+        noteOffRef.current(midi);
+      }
+    };
+
+    const onBlur = () => {
+      heldCodes.forEach((midi) => noteOffRef.current(midi));
+      heldCodes.clear();
+      setSustainOn(false);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      onBlur();
+    };
+  }, [octaveShift]);
+
+  // Metronome
+  useEffect(() => {
+    if (!metronomeOn) return;
+    const ctx = ensureAudio();
+    if (!ctx || !masterGainRef.current) return;
+    const intervalMs = Math.round(60000 / Math.max(40, Math.min(200, bpm)));
+    let beat = 0;
+
+    const tick = () => {
+      if (!audioCtxRef.current || !masterGainRef.current) return;
+      const now = audioCtxRef.current.currentTime;
+      const osc = audioCtxRef.current.createOscillator();
+      const g = audioCtxRef.current.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(beat % 4 === 0 ? 1100 : 780, now);
+      g.gain.setValueAtTime(0.18, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
+      osc.connect(g);
+      g.connect(masterGainRef.current);
+      osc.start(now);
+      osc.stop(now + 0.06);
+      beat += 1;
+    };
+
+    tick();
+    const id = window.setInterval(tick, intervalMs);
+    return () => window.clearInterval(id);
+  }, [metronomeOn, bpm, ensureAudio]);
+
+  // Cleanup demo & audio on unmount
+  useEffect(() => {
+    return () => {
+      if (demoTimerRef.current) window.clearTimeout(demoTimerRef.current);
+      activeVoicesRef.current.forEach((v) => v.stop());
+      activeVoicesRef.current.clear();
+    };
+  }, []);
+
+  // Connect Web MIDI
+  async function connectMidi() {
+    setMidiError("");
+    if (!(navigator as any).requestMIDIAccess) {
+      setMidiStatus("error");
+      setMidiError("Web MIDI is not supported in this browser. Try Chrome, Edge, or Brave—or use your laptop keyboard!");
+      return;
+    }
+    try {
+      const access = await (navigator as any).requestMIDIAccess();
+      const bindInputs = () => {
+        const names: string[] = [];
+        access.inputs.forEach((input: any) => {
+          names.push(input.name || "MIDI Keyboard");
+          input.onmidimessage = (msg: any) => {
+            const [status, data1, data2] = msg.data || [];
+            const cmd = status & 0xf0;
+            if (cmd === 0x90 && data2 > 0) {
+              noteOnRef.current(data1, data2 / 127, "midi");
+            } else if (cmd === 0x80 || (cmd === 0x90 && data2 === 0)) {
+              noteOffRef.current(data1);
+            } else if (cmd === 0xb0 && data1 === 64) {
+              setSustainOn(data2 >= 64);
+            }
+          };
+        });
+        setMidiDevices(names);
+        setMidiStatus(names.length > 0 ? "connected" : "disconnected");
+      };
+      bindInputs();
+      access.onstatechange = bindInputs;
+    } catch (err: any) {
+      setMidiStatus("error");
+      setMidiError(err?.message || "Could not access MIDI devices. Check browser permissions.");
+    }
+  }
+
+  function resetLessonProgress(lesson: PianoLesson) {
+    setSelectedLessonId(lesson.id);
+    setBpm(lesson.bpm);
+    setStepIndex(0);
+    setStepHitNotes([]);
+    setHitsCount(0);
+    setMistakesCount(0);
+    setStreak(0);
+    setLessonCompleted(false);
+    setPracticeMode("guided");
+  }
+
+  function stopDemo() {
+    if (demoTimerRef.current) {
+      window.clearTimeout(demoTimerRef.current);
+      demoTimerRef.current = null;
+    }
+    setDemoPlaying(false);
+  }
+
+  function playDemo() {
+    if (demoPlaying) {
+      stopDemo();
+      return;
+    }
+    ensureAudio();
+    setDemoPlaying(true);
+    const msPerBeat = Math.round(60000 / Math.max(40, bpm));
+    let i = 0;
+
+    const runStep = () => {
+      if (i >= currentLesson.steps.length) {
+        setDemoPlaying(false);
+        return;
+      }
+      const step = currentLesson.steps[i];
+      const midis = step.notes
+        .map((n) => PIANO_KEYS.find((k) => k.note === n)?.midi)
+        .filter((m): m is number => typeof m === "number");
+
+      midis.forEach((m) => {
+        const noteName = midiToNoteName(m);
+        startVoice(m, 0.78);
+        setActiveNotes((prev) => ({ ...prev, [noteName]: true }));
+      });
+
+      window.setTimeout(() => {
+        midis.forEach((m) => {
+          const noteName = midiToNoteName(m);
+          releaseVoice(m);
+          setActiveNotes((prev) => {
+            const copy = { ...prev };
+            delete copy[noteName];
+            return copy;
+          });
+        });
+      }, Math.max(180, msPerBeat * 0.78));
+
+      i += 1;
+      demoTimerRef.current = window.setTimeout(runStep, msPerBeat);
+    };
+
+    runStep();
+  }
+
+  async function generateAiLesson() {
+    if (!aiLessonPrompt.trim() || aiLessonLoading) return;
+    setAiLessonLoading(true);
+    setAiLessonError("");
+    try {
+      const res = await fetch("/api/organise", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "piano",
+          mode: "lesson",
+          request: aiLessonPrompt.trim(),
+          level: aiLessonLevel,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Could not generate lesson.");
+      const created: PianoLesson = {
+        id: `ai-${Date.now()}`,
+        title: data.lesson.title,
+        level: data.lesson.level,
+        bpm: data.lesson.bpm,
+        focus: data.lesson.focus,
+        coachTip: data.lesson.coachTip,
+        steps: data.lesson.steps,
+      };
+      setLessons((prev) => [created, ...prev]);
+      resetLessonProgress(created);
+      setAiLessonPrompt("");
+    } catch (e: any) {
+      setAiLessonError(e?.message || "Could not generate piano lesson.");
+    } finally {
+      setAiLessonLoading(false);
+    }
+  }
+
+  async function askAiCoach(customQuestion?: string) {
+    if (coachLoading) {
+      coachAbort.current?.abort();
+      return;
+    }
+    const controller = new AbortController();
+    coachAbort.current = controller;
+    setCoachLoading(true);
+    setCoachAnswer("");
+    setCoachError("");
+    let text = "";
+    let frame = 0;
+    const flush = () => {
+      frame = 0;
+      setCoachAnswer(text);
+    };
+
+    try {
+      const stats = `${hitsCount} hits, ${mistakesCount} misses, streak ${streak}, mode ${practiceMode}`;
+      await streamFromApi(
+        {
+          action: "piano",
+          mode: "coach",
+          recentNotes: recentPlayed.slice(-16).join(" -> ") || "none yet",
+          currentLesson: `${currentLesson.title} (${currentLesson.level})`,
+          stats,
+          question:
+            customQuestion ||
+            coachQuestion.trim() ||
+            "Give me feedback on what I just played and what to practice next.",
+        },
+        (chunk) => {
+          text += chunk;
+          if (!frame) frame = requestAnimationFrame(flush);
+        },
+        controller.signal
+      );
+      if (!text.trim()) setCoachError("The AI coach returned an empty reply. Please try again.");
+    } catch (e: any) {
+      if (!controller.signal.aborted) {
+        setCoachError(e?.message || "Could not reach the AI piano coach.");
+      }
+    } finally {
+      if (frame) cancelAnimationFrame(frame);
+      setCoachAnswer(text);
+      if (coachAbort.current === controller) coachAbort.current = null;
+      setCoachLoading(false);
+    }
+  }
+
+  const whiteKeys = PIANO_KEYS.filter((k) => !k.isBlack);
+  const blackKeys = PIANO_KEYS.filter((k) => k.isBlack);
+  const targetNotesSet = new Set(practiceMode === "guided" && !lessonCompleted && currentStep ? currentStep.notes : []);
+  const scaleSet = new Set(SCALE_GUIDES[scaleGuide] || []);
+  const accuracy = hitsCount + mistakesCount > 0 ? Math.round((hitsCount / (hitsCount + mistakesCount)) * 100) : 100;
+
+  return (
+    <section className="space-y-6">
+      {/* Header Banner */}
+      <div className="overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-indigo-950 to-fuchsia-950 p-7 text-white sm:p-10">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.25em] text-indigo-200">
+              FUN LAB · AI PIANO STUDIO
+            </p>
+            <h2 className="mt-2 text-3xl font-black tracking-tight sm:text-5xl">
+              Learn piano, live.
+            </h2>
+            <p className="mt-3 max-w-2xl text-sm text-indigo-100/90 sm:text-base">
+              Play with your laptop keyboard, tap on screen, or plug in a USB/Bluetooth MIDI keyboard. Generate custom AI lessons and get real-time coaching.
+            </p>
+          </div>
+
+          {/* MIDI Connection Card */}
+          <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-md sm:min-w-[260px]">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-indigo-200">
+                MIDI Keyboard
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  midiStatus === "connected"
+                    ? "bg-emerald-400/20 text-emerald-200"
+                    : "bg-white/10 text-slate-200"
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    midiStatus === "connected" ? "bg-emerald-400" : "bg-slate-400"
+                  }`}
+                />
+                {midiStatus === "connected" ? "Connected" : "Not connected"}
+              </span>
+            </div>
+
+            {midiDevices.length > 0 && (
+              <p className="mt-2 truncate text-xs text-emerald-200">
+                {midiDevices.join(", ")}
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={connectMidi}
+              className="mt-3 w-full rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-950 shadow transition hover:bg-indigo-50"
+            >
+              {midiStatus === "connected" ? "Refresh MIDI Devices" : "Connect MIDI Keyboard"}
+            </button>
+            {!midiSupported && (
+              <p className="mt-2 text-[11px] text-amber-200">
+                Web MIDI works best in Chrome/Edge. Laptop keys work everywhere!
+              </p>
+            )}
+            {midiError && <p className="mt-2 text-[11px] text-red-200">{midiError}</p>}
+          </div>
+        </div>
+      </div>
+
+      {/* Controls & Guided Prompt Bar */}
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* Practice Mode & Current Target */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 rounded-xl bg-slate-100 p-1">
+              <button
+                type="button"
+                onClick={() => setPracticeMode("guided")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  practiceMode === "guided"
+                    ? "bg-indigo-600 text-white"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Guided Lesson
+              </button>
+              <button
+                type="button"
+                onClick={() => setPracticeMode("freeplay")}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                  practiceMode === "freeplay"
+                    ? "bg-indigo-600 text-white"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Free Play
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-600">
+              <span>Last: <strong className="text-indigo-600">{lastPlayedLabel}</strong></span>
+              {practiceMode === "guided" && (
+                <>
+                  <span>Accuracy: <strong className="text-emerald-600">{accuracy}%</strong></span>
+                  <span>Streak: <strong className="text-amber-600">{streak}🔥</strong></span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {practiceMode === "guided" ? (
+            <div className="mt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-base font-bold">{currentLesson.title}</h3>
+                  <p className="text-xs text-slate-500">{currentLesson.focus}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={playDemo}
+                    className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                  >
+                    {demoPlaying ? "■ Stop Demo" : "▶ Listen Demo"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => resetLessonProgress(currentLesson)}
+                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                  >
+                    ↺ Restart
+                  </button>
+                </div>
+              </div>
+
+              {lessonCompleted ? (
+                <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-emerald-900">
+                  <p className="font-bold">🎉 Lesson complete! ({accuracy}% accuracy)</p>
+                  <p className="mt-1 text-xs">
+                    Try another lesson on the right, increase the BPM, or generate a custom AI lesson below.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-4 flex flex-wrap items-center gap-2 overflow-x-auto pb-1">
+                  {currentLesson.steps.map((s, idx) => {
+                    const isDone = idx < stepIndex;
+                    const isCurrent = idx === stepIndex;
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex min-w-[54px] flex-col items-center rounded-xl border px-2.5 py-2 text-center transition ${
+                          isCurrent
+                            ? "border-indigo-500 bg-indigo-50 ring-2 ring-indigo-300"
+                            : isDone
+                            ? "border-emerald-200 bg-emerald-50 opacity-75"
+                            : "border-slate-200 bg-slate-50 opacity-65"
+                        }`}
+                      >
+                        <span className="text-xs font-black">{s.label}</span>
+                        {s.hint && (
+                          <span className="mt-0.5 text-[10px] text-slate-500">{s.hint}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <p className="mt-3 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                <strong className="text-indigo-600">Coach tip:</strong> {currentLesson.coachTip}
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 rounded-2xl bg-slate-50 p-4">
+              <p className="text-sm font-semibold">Free Play &amp; Improvisation Mode</p>
+              <p className="mt-1 text-xs text-slate-500">
+                Experiment freely with chords, melodies, or scales. Your recent notes are tracked so the AI Coach can analyze what you played.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold text-slate-500">Recent:</span>
+                {recentPlayed.length === 0 ? (
+                  <span className="text-xs text-slate-400">None yet</span>
+                ) : (
+                  recentPlayed.slice(-10).map((n, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-lg bg-indigo-100 px-2 py-0.5 text-xs font-bold text-indigo-700"
+                    >
+                      {n}
+                    </span>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Synth & Keyboard Controls */}
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h3 className="text-sm font-bold">Sound &amp; Keyboard Settings</h3>
+
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-600">Volume ({Math.round(volume * 100)}%)</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={volume}
+              onChange={(e) => setVolume(Number(e.target.value))}
+              className="w-32"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-600">Metronome ({bpm} BPM)</span>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min={40}
+                max={200}
+                value={bpm}
+                onChange={(e) => setBpm(Number(e.target.value) || 85)}
+                className="w-14 rounded-lg border px-2 py-1 text-center text-xs"
+              />
+              <button
+                type="button"
+                onClick={() => setMetronomeOn((v) => !v)}
+                className={`rounded-lg px-2.5 py-1 font-bold ${
+                  metronomeOn ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"
+                }`}
+              >
+                {metronomeOn ? "On" : "Off"}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-600">Scale Highlight</span>
+            <select
+              value={scaleGuide}
+              onChange={(e) => setScaleGuide(e.target.value)}
+              className="rounded-lg border px-2 py-1 text-xs"
+            >
+              {Object.keys(SCALE_GUIDES).map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-slate-600">Laptop Octave Shift</span>
+            <div className="flex items-center gap-1">
+              {[-1, 0, 1].map((shift) => (
+                <button
+                  key={shift}
+                  type="button"
+                  onClick={() => setOctaveShift(shift)}
+                  className={`rounded-lg px-2.5 py-1 font-bold ${
+                    octaveShift === shift
+                      ? "bg-indigo-600 text-white"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  {shift === 0 ? "0" : shift > 0 ? `+${shift}` : shift}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setSustainOn((v) => !v)}
+              className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
+                sustainOn ? "bg-amber-500 text-white" : "bg-slate-100 text-slate-700"
+              }`}
+            >
+              Sustain (Space): {sustainOn ? "ON" : "OFF"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowKeyLabels((v) => !v)}
+              className="rounded-xl bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700"
+            >
+              {showKeyLabels ? "Hide Key Hints" : "Show Key Hints"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive 2-Octave Piano Keyboard */}
+      <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span>
+            <strong>Laptop keys:</strong> Lower octave <code className="rounded bg-slate-100 px-1.5 py-0.5">Z–M</code> (sharps <code className="rounded bg-slate-100 px-1.5 py-0.5">S D G H J</code>) · Upper octave <code className="rounded bg-slate-100 px-1.5 py-0.5">Q–I</code> (sharps <code className="rounded bg-slate-100 px-1.5 py-0.5">2 3 5 6 7</code>) · <code className="rounded bg-slate-100 px-1.5 py-0.5">[</code> / <code className="rounded bg-slate-100 px-1.5 py-0.5">]</code> octave
+          </span>
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Next Target</span>
+            <span className="inline-flex items-center gap-1"><span className="h-2.5 w-2.5 rounded-full bg-indigo-500" /> Playing</span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto pb-2">
+          <div
+            className="relative mx-auto select-none"
+            style={{ width: "100%", minWidth: "700px", height: "215px" }}
+          >
+            {/* White Keys */}
+            <div className="flex h-full w-full gap-1">
+              {whiteKeys.map((k) => {
+                const isPressed = Boolean(activeNotes[k.note]);
+                const isTarget = targetNotesSet.has(k.note);
+                const isHitInChord = stepHitNotes.includes(k.note);
+                const baseNote = k.note.replace(/\d+$/, "");
+                const inScale = scaleSet.has(baseNote);
+
+                let bg = "#ffffff";
+                let border = "#cbd5e1";
+                let text = "#334155";
+                if (isPressed) {
+                  bg = "#6366f1";
+                  border = "#4338ca";
+                  text = "#ffffff";
+                } else if (isTarget && !isHitInChord) {
+                  bg = "#d1fae5";
+                  border = "#10b981";
+                  text = "#065f46";
+                } else if (inScale) {
+                  bg = "#eef2ff";
+                  border = "#a5b4fc";
+                }
+
+                return (
+                  <button
+                    key={k.note}
+                    type="button"
+                    onMouseDown={() => triggerNoteOn(k.midi, 0.85, "mouse")}
+                    onMouseUp={() => triggerNoteOff(k.midi)}
+                    onMouseLeave={() => {
+                      if (activeNotes[k.note]) triggerNoteOff(k.midi);
+                    }}
+                    onTouchStart={(e) => {
+                      e.preventDefault();
+                      triggerNoteOn(k.midi, 0.85, "mouse");
+                    }}
+                    onTouchEnd={(e) => {
+                      e.preventDefault();
+                      triggerNoteOff(k.midi);
+                    }}
+                    style={{
+                      backgroundColor: bg,
+                      borderColor: border,
+                      color: text,
+                    }}
+                    className="relative flex flex-1 flex-col items-center justify-end rounded-b-xl border-2 pb-3 transition-transform active:translate-y-0.5"
+                  >
+                    {isTarget && !isPressed && (
+                      <span className="mb-1 h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-500" />
+                    )}
+                    <span className="text-xs font-bold">{k.note}</span>
+                    {showKeyLabels && (
+                      <span className="mt-1 rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                        {k.keyHint}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Black Keys */}
+            {blackKeys.map((k) => {
+              const isPressed = Boolean(activeNotes[k.note]);
+              const isTarget = targetNotesSet.has(k.note);
+              const isHitInChord = stepHitNotes.includes(k.note);
+              const baseNote = k.note.replace(/\d+$/, "");
+              const inScale = scaleSet.has(baseNote);
+
+              const leftPct = ((k.whiteIndex + 0.68) / whiteKeys.length) * 100;
+              const widthPct = (0.64 / whiteKeys.length) * 100;
+
+              let bg = "#111827";
+              let border = "#0f172a";
+              if (isPressed) {
+                bg = "#818cf8";
+                border = "#4f46e5";
+              } else if (isTarget && !isHitInChord) {
+                bg = "#10b981";
+                border = "#047857";
+              } else if (inScale) {
+                bg = "#312e81";
+              }
+
+              return (
+                <button
+                  key={k.note}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.stopPropagation();
+                    triggerNoteOn(k.midi, 0.85, "mouse");
+                  }}
+                  onMouseUp={(e) => {
+                    e.stopPropagation();
+                    triggerNoteOff(k.midi);
+                  }}
+                  onMouseLeave={() => {
+                    if (activeNotes[k.note]) triggerNoteOff(k.midi);
+                  }}
+                  onTouchStart={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    triggerNoteOn(k.midi, 0.85, "mouse");
+                  }}
+                  onTouchEnd={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    triggerNoteOff(k.midi);
+                  }}
+                  style={{
+                    left: `${leftPct}%`,
+                    width: `${widthPct}%`,
+                    height: "60%",
+                    backgroundColor: bg,
+                    borderColor: border,
+                    color: "#ffffff",
+                  }}
+                  className="absolute top-0 z-10 flex flex-col items-center justify-end rounded-b-lg border-2 pb-2 shadow-md transition-transform active:translate-y-0.5"
+                >
+                  <span className="text-[10px] font-bold">{k.note}</span>
+                  {showKeyLabels && (
+                    <span className="mt-0.5 text-[10px] font-semibold opacity-80">
+                      {k.keyHint}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Lessons Library + AI Lesson Generator + AI Piano Coach */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        {/* Left: Lesson Picker & AI Lesson Generator */}
+        <div className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div>
+            <h3 className="text-lg font-bold">Lesson Library</h3>
+            <p className="mt-1 text-xs text-slate-500">
+              Pick a built-in lesson or ask AI to compose a custom interactive drill.
+            </p>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {lessons.map((lesson) => {
+              const active = lesson.id === currentLesson.id;
+              return (
+                <button
+                  key={lesson.id}
+                  type="button"
+                  onClick={() => resetLessonProgress(lesson)}
+                  className={`rounded-2xl border p-3.5 text-left transition ${
+                    active
+                      ? "border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-400"
+                      : "border-slate-200 hover:border-indigo-300 hover:bg-slate-50"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-indigo-600">{lesson.level}</span>
+                    <span className="text-[11px] text-slate-400">{lesson.steps.length} steps</span>
+                  </div>
+                  <p className="mt-1 font-bold text-sm">{lesson.title}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4">
+            <h4 className="text-sm font-bold">✨ AI Custom Lesson Generator</h4>
+            <p className="mt-1 text-xs text-slate-600">
+              Describe what you want to learn (e.g., &ldquo;Happy Birthday melody&rdquo;, &ldquo;Jazzy minor 7th chords&rdquo;, &ldquo;Fast C major arpeggio&rdquo;).
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                value={aiLessonPrompt}
+                onChange={(e) => setAiLessonPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") generateAiLesson();
+                }}
+                placeholder="What do you want to learn on piano?"
+                className="min-w-[200px] flex-1 rounded-xl border p-2.5 text-sm"
+              />
+              <select
+                value={aiLessonLevel}
+                onChange={(e) => setAiLessonLevel(e.target.value)}
+                className="rounded-xl border px-3 py-2 text-sm"
+              >
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+                <option value="Chords & Harmony">Chords &amp; Harmony</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              disabled={aiLessonLoading || !aiLessonPrompt.trim()}
+              onClick={generateAiLesson}
+              className="mt-3 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              {aiLessonLoading ? "Composing lesson…" : "Generate Interactive Lesson"}
+            </button>
+            {aiLessonError && (
+              <p className="mt-2 text-xs text-red-600">{aiLessonError}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Right: AI Piano Coach */}
+        <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-lg font-bold">🎓 AI Piano Coach</h3>
+              <p className="mt-1 text-xs text-slate-500">
+                Ask about fingerings, chords, rhythm, or get feedback on your recent notes.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                askAiCoach(
+                  "Analyze the notes I just played, tell me what key or chord they fit, and suggest a quick 30-second drill."
+                )
+              }
+              className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+            >
+              Analyze my playing
+            </button>
+          </div>
+
+          <textarea
+            value={coachQuestion}
+            onChange={(e) => setCoachQuestion(e.target.value)}
+            placeholder="Ask anything: e.g. Why do minor chords sound sad? How do I play smoother transitions?"
+            rows={3}
+            className="w-full rounded-xl border p-3 text-sm"
+          />
+
+          <button
+            type="button"
+            onClick={() => askAiCoach()}
+            className="rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            {coachLoading ? "■ Stop" : "Ask AI Coach"}
+          </button>
+
+          {coachLoading && !coachAnswer && <AiSkeleton lines={4} />}
+          {coachError && !coachLoading && (
+            <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {coachError}
+            </div>
+          )}
+          {coachAnswer && (
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              <RichText text={coachAnswer} streaming={coachLoading} />
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
