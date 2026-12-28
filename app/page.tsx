@@ -359,8 +359,8 @@ function getGreeting(hour: number): string {
 const SESSION_MINUTES = 45;
 const CAPACITY_OPTIONS = [60, 90, 120, 180];
 const CAPACITY_KEY = "schoolsync-capacity";
-const EXPENSE_STORAGE_KEY = "novus-expenses";
-const BUDGET_STORAGE_KEY = "novus-monthly-budget";
+const EXPENSE_STORAGE_KEY = "schoolsync-expenses";
+const BUDGET_STORAGE_KEY = "schoolsync-monthly-budget";
 
 type PlanSession = { taskId: number; minutes: number };
 type PlanDay = { date: string; sessions: PlanSession[]; minutes: number };
@@ -600,7 +600,7 @@ function stepGlyph(step: RouteStep): string {
   }
 }
 
-const NOVUS_FLASHCARDS: { topic: string; question: string; answer: string }[] = [
+const SCHOOLSYNC_FLASHCARDS: { topic: string; question: string; answer: string }[] = [
   { topic: 'AI Foundations', question: 'What is Artificial Intelligence (AI)?', answer: 'The broad concept of creating systems that mimic human intelligence, using algorithms to learn, reason and make decisions.' },
   { topic: 'AI Foundations', question: 'How does AI work, according to Module 1?', answer: 'It processes large datasets, recognizes patterns and makes decisions using algorithms.' },
   { topic: 'AI Foundations', question: 'What are the three elements highlighted in AI’s self-improvement process?', answer: 'Learning (from data), reasoning (choosing an approach or algorithm), and self-correction (refining for accuracy).' },
@@ -717,20 +717,20 @@ export default function Home() {
   const [flashcardIndex, setFlashcardIndex] = useState(0);
   const [flashcardFlipped, setFlashcardFlipped] = useState(false);
   const [flashcardTopic, setFlashcardTopic] = useState("All topics");
-  const [flashcardOrder, setFlashcardOrder] = useState<number[]>(() => NOVUS_FLASHCARDS.map((_, i) => i));
+  const [flashcardOrder, setFlashcardOrder] = useState<number[]>(() => SCHOOLSYNC_FLASHCARDS.map((_, i) => i));
   // Two decks share one flashcard element: the course (PDF) deck and cards the AI generated.
   const [aiCards, setAiCards] = useState<FlashCard[]>([]);
   const [deckMode, setDeckMode] = useState<"pdf" | "ai">("pdf");
   const aiDeckLoaded = useRef(false);
   const flashcardCardRef = useRef<HTMLDivElement | null>(null);
-  const activeDeck: FlashCard[] = deckMode === "ai" && aiCards.length > 0 ? aiCards : NOVUS_FLASHCARDS;
+  const activeDeck: FlashCard[] = deckMode === "ai" && aiCards.length > 0 ? aiCards : SCHOOLSYNC_FLASHCARDS;
   // Deleting a course card hides it (the PDF deck itself never changes), so it can be restored.
   const [hiddenCourse, setHiddenCourse] = useState<string[]>([]);
   const [undoCard, setUndoCard] = useState<{ mode: "ai" | "pdf"; card: FlashCard; aiIndex: number; position: number } | null>(null);
   const hiddenSet = new Set(hiddenCourse);
   const courseMode = !(deckMode === "ai" && aiCards.length > 0);
-  const visibleCourseCount = NOVUS_FLASHCARDS.filter((c) => !hiddenSet.has(cardKey(c))).length;
-  const deletedCourseCount = NOVUS_FLASHCARDS.length - visibleCourseCount;
+  const visibleCourseCount = SCHOOLSYNC_FLASHCARDS.filter((c) => !hiddenSet.has(cardKey(c))).length;
+  const deletedCourseCount = SCHOOLSYNC_FLASHCARDS.length - visibleCourseCount;
   const flashcardTopics = ["All topics", ...Array.from(new Set(activeDeck.filter((c) => !courseMode || !hiddenSet.has(cardKey(c))).map((c) => c.topic)))];
   const filteredFlashcardIndices = flashcardOrder.filter((i) => i < activeDeck.length && (!courseMode || !hiddenSet.has(cardKey(activeDeck[i]))) && (flashcardTopic === "All topics" || activeDeck[i].topic === flashcardTopic));
   const currentFlashcardIndex = filteredFlashcardIndices[Math.min(flashcardIndex, Math.max(0, filteredFlashcardIndices.length - 1))];
@@ -770,16 +770,16 @@ export default function Home() {
   }
 
   useEffect(() => {
-    try { setDarkMode(localStorage.getItem("novus-dark-mode") === "true"); } catch {}
+    try { setDarkMode(localStorage.getItem("schoolsync-dark-mode") === "true"); } catch {}
   }, []);
 
   useEffect(() => {
-    try { localStorage.setItem("novus-dark-mode", String(darkMode)); } catch {}
+    try { localStorage.setItem("schoolsync-dark-mode", String(darkMode)); } catch {}
   }, [darkMode]);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem("novus-ai-deck");
+      const raw = localStorage.getItem("schoolsync-ai-deck");
       const saved = raw ? JSON.parse(raw) : [];
       if (Array.isArray(saved)) {
         const cards: FlashCard[] = saved
@@ -787,7 +787,7 @@ export default function Home() {
           .filter((c) => c.question && c.answer);
         if (cards.length) setAiCards(cards);
       }
-      const hidden = JSON.parse(localStorage.getItem("novus-hidden-course-cards") || "[]");
+      const hidden = JSON.parse(localStorage.getItem("schoolsync-hidden-course-cards") || "[]");
       if (Array.isArray(hidden)) setHiddenCourse(hidden.filter((k: unknown) => typeof k === "string"));
     } catch {}
     aiDeckLoaded.current = true;
@@ -795,12 +795,12 @@ export default function Home() {
 
   useEffect(() => {
     if (!aiDeckLoaded.current) return;
-    try { localStorage.setItem("novus-ai-deck", JSON.stringify(aiCards)); } catch {}
+    try { localStorage.setItem("schoolsync-ai-deck", JSON.stringify(aiCards)); } catch {}
   }, [aiCards]);
 
   useEffect(() => {
     if (!aiDeckLoaded.current) return;
-    try { localStorage.setItem("novus-hidden-course-cards", JSON.stringify(hiddenCourse)); } catch {}
+    try { localStorage.setItem("schoolsync-hidden-course-cards", JSON.stringify(hiddenCourse)); } catch {}
   }, [hiddenCourse]);
 
   // New cards (streamed in one by one) join the end of the study order.
@@ -824,7 +824,7 @@ export default function Home() {
   /** Switch the flashcard element between the course deck and the AI deck. */
   function openDeck(mode: "pdf" | "ai", cards: FlashCard[] = aiCards) {
     const useAi = mode === "ai" && cards.length > 0;
-    const deck = useAi ? cards : NOVUS_FLASHCARDS;
+    const deck = useAi ? cards : SCHOOLSYNC_FLASHCARDS;
     setDeckMode(useAi ? "ai" : "pdf");
     setFlashcardOrder(deck.map((_, i) => i));
     setFlashcardTopic("All topics");
@@ -960,7 +960,7 @@ export default function Home() {
       setUndoCard({ mode: "ai", card, aiIndex: idx, position });
       if (rest.length === 0) {
         setDeckMode("pdf");
-        setFlashcardOrder(NOVUS_FLASHCARDS.map((_, i) => i));
+        setFlashcardOrder(SCHOOLSYNC_FLASHCARDS.map((_, i) => i));
         resetTopic = true;
       } else {
         setFlashcardOrder((order) => order.filter((i) => i !== idx).map((i) => (i > idx ? i - 1 : i)));
@@ -1089,7 +1089,7 @@ export default function Home() {
       const savedBudget = localStorage.getItem(BUDGET_STORAGE_KEY);
       if (savedBudget !== null) setMonthlyBudget(Math.max(0, Number(savedBudget) || 0));
     } catch (err) {
-      console.error("Could not load Novus spending data:", err);
+      console.error("Could not load SchoolSync spending data:", err);
     }
   }, []);
 
@@ -1098,7 +1098,7 @@ export default function Home() {
       localStorage.setItem(EXPENSE_STORAGE_KEY, JSON.stringify(expenses));
       localStorage.setItem(BUDGET_STORAGE_KEY, String(monthlyBudget));
     } catch (err) {
-      console.error("Could not save Novus spending data:", err);
+      console.error("Could not save SchoolSync spending data:", err);
     }
   }, [expenses, monthlyBudget]);
 
@@ -1404,7 +1404,7 @@ export default function Home() {
           : "Tasks added. Anything that already existed was skipped."
       );
     } catch (err: any) {
-      console.error("Novus AI error:", err);
+      console.error("SchoolSync AI error:", err);
       setError(
         err?.message ||
           "Could not organize your schoolwork. Please try again."
@@ -1512,159 +1512,159 @@ export default function Home() {
   ];
 
   return (
-    <main className={`novus-root min-h-screen bg-[#f7f8fc] text-slate-900 ${darkMode ? "dark-theme" : ""}`}>
+    <main className={`schoolsync-root min-h-screen bg-[#f7f8fc] text-slate-900 ${darkMode ? "dark-theme" : ""}`}>
       <style jsx global>{`
-        /* Novus design system: consistent contrast, elevation and focus states */
-        .novus-root { --surface:#ffffff; --surface-soft:#f3f5fb; --surface-raised:#ffffff; --ink:#111827; --ink-muted:#526079; --line:#dbe2ee; --accent:#4f46e5; --accent-soft:#eef2ff; background:#f5f7fc; color:var(--ink); }
-        .novus-root:not(.dark-theme) .bg-white { background-color:var(--surface)!important; }
-        .novus-root:not(.dark-theme) .bg-slate-50 { background-color:#f3f5fb!important; }
-        .novus-root:not(.dark-theme) .bg-slate-100 { background-color:#e9eef7!important; }
-        .novus-root:not(.dark-theme) [class*="rounded-2xl"], .novus-root:not(.dark-theme) [class*="rounded-3xl"] { transition:box-shadow .2s ease, transform .2s ease, border-color .2s ease; }
-        .novus-root:not(.dark-theme) .shadow-sm { box-shadow:0 3px 12px rgba(30,41,59,.07)!important; }
-        .novus-root:not(.dark-theme) .shadow-md { box-shadow:0 8px 22px rgba(30,41,59,.10)!important; }
-        .novus-root button { transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
-        .novus-root button:focus-visible,.novus-root input:focus-visible,.novus-root textarea:focus-visible,.novus-root select:focus-visible { outline:3px solid rgba(99,102,241,.35)!important; outline-offset:2px; }
-        .novus-root .bg-indigo-600,.novus-root .bg-indigo-700 { box-shadow:0 4px 12px rgba(79,70,229,.18); }
+        /* SchoolSync design system: consistent contrast, elevation and focus states */
+        .schoolsync-root { --surface:#ffffff; --surface-soft:#f3f5fb; --surface-raised:#ffffff; --ink:#111827; --ink-muted:#526079; --line:#dbe2ee; --accent:#4f46e5; --accent-soft:#eef2ff; background:#f5f7fc; color:var(--ink); }
+        .schoolsync-root:not(.dark-theme) .bg-white { background-color:var(--surface)!important; }
+        .schoolsync-root:not(.dark-theme) .bg-slate-50 { background-color:#f3f5fb!important; }
+        .schoolsync-root:not(.dark-theme) .bg-slate-100 { background-color:#e9eef7!important; }
+        .schoolsync-root:not(.dark-theme) [class*="rounded-2xl"], .schoolsync-root:not(.dark-theme) [class*="rounded-3xl"] { transition:box-shadow .2s ease, transform .2s ease, border-color .2s ease; }
+        .schoolsync-root:not(.dark-theme) .shadow-sm { box-shadow:0 3px 12px rgba(30,41,59,.07)!important; }
+        .schoolsync-root:not(.dark-theme) .shadow-md { box-shadow:0 8px 22px rgba(30,41,59,.10)!important; }
+        .schoolsync-root button { transition:background-color .18s ease,color .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease; }
+        .schoolsync-root button:focus-visible,.schoolsync-root input:focus-visible,.schoolsync-root textarea:focus-visible,.schoolsync-root select:focus-visible { outline:3px solid rgba(99,102,241,.35)!important; outline-offset:2px; }
+        .schoolsync-root .bg-indigo-600,.schoolsync-root .bg-indigo-700 { box-shadow:0 4px 12px rgba(79,70,229,.18); }
         /* ===== Dark theme: layered surfaces, soft borders, tinted accents ===== */
-        .novus-root.dark-theme { color-scheme:dark; --surface:#141a28; --surface-soft:#1a2131; --surface-raised:#1c2438; --surface-hover:#232d44; --track:#2a3550; --ink:#e9edf5; --ink-muted:#aab4c8; --line:rgba(148,163,184,.17); --line-strong:rgba(148,163,184,.30); --accent:#a5b4fc; --accent-soft:rgba(129,140,248,.14); background:radial-gradient(1100px 560px at 12% -8%,rgba(99,102,241,.16),transparent 60%),radial-gradient(900px 520px at 100% 0%,rgba(168,85,247,.11),transparent 55%),#0c1019!important; background-attachment:fixed!important; color:var(--ink)!important; }
-        .novus-root.dark-theme [class~="bg-white"], .novus-root.dark-theme [class~="bg-white/95"], .novus-root.dark-theme [class~="bg-white/90"] { background-color:var(--surface)!important; }
-        .novus-root.dark-theme [class~="focus:bg-white"]:focus { background-color:var(--surface)!important; }
-        .novus-root.dark-theme nav[class~="bg-white/95"], .novus-root.dark-theme nav { background-color:rgba(12,16,25,.78)!important; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border-color:var(--line)!important; }
-        .novus-root.dark-theme [class~="bg-slate-50"], .novus-root.dark-theme [class~="bg-slate-50/60"] { background-color:var(--surface-soft)!important; }
-        .novus-root.dark-theme [class~="bg-slate-100"] { background-color:var(--surface-raised)!important; }
-        .novus-root.dark-theme [class~="bg-slate-200"], .novus-root.dark-theme [class~="bg-slate-200/70"] { background-color:var(--track)!important; }
-        .novus-root.dark-theme [class~="bg-slate-900"] { background-color:#1b2438!important; }
-        .novus-root.dark-theme [class~="bg-slate-950"], .novus-root.dark-theme [class~="bg-slate-950/35"] { background-color:#070a12!important; border:1px solid var(--line); }
-        .novus-root.dark-theme [class~="hover:bg-slate-50"]:hover, .novus-root.dark-theme [class~="hover:bg-white"]:hover { background-color:var(--surface-hover)!important; }
-        .novus-root.dark-theme [class~="hover:bg-slate-100"]:hover { background-color:#2a3550!important; }
-        .novus-root.dark-theme [class~="hover:bg-slate-800"]:hover { background-color:#2c3752!important; }
-        .novus-root.dark-theme [class~="bg-indigo-50"], .novus-root.dark-theme [class~="bg-indigo-50/50"], .novus-root.dark-theme [class~="bg-indigo-50/60"] { background-color:rgba(129,140,248,.10)!important; }
-        .novus-root.dark-theme [class~="bg-indigo-100"] { background-color:rgba(129,140,248,.19)!important; }
-        .novus-root.dark-theme [class~="hover:bg-indigo-50"]:hover { background-color:rgba(129,140,248,.15)!important; }
-        .novus-root.dark-theme [class~="hover:bg-indigo-100"]:hover { background-color:rgba(129,140,248,.24)!important; }
-        .novus-root.dark-theme [class~="border-indigo-100"] { border-color:rgba(129,140,248,.22)!important; }
-        .novus-root.dark-theme [class~="border-indigo-200"] { border-color:rgba(129,140,248,.32)!important; }
-        .novus-root.dark-theme [class~="border-indigo-300"] { border-color:rgba(129,140,248,.45)!important; }
-        .novus-root.dark-theme [class~="text-indigo-600"], .novus-root.dark-theme [class~="text-indigo-700"], .novus-root.dark-theme [class~="text-indigo-800"] { color:#aab4ff!important; }
-        .novus-root.dark-theme [class~="bg-violet-50"], .novus-root.dark-theme [class~="bg-violet-50/50"], .novus-root.dark-theme [class~="bg-violet-50/60"] { background-color:rgba(167,139,250,.10)!important; }
-        .novus-root.dark-theme [class~="bg-violet-100"] { background-color:rgba(167,139,250,.19)!important; }
-        .novus-root.dark-theme [class~="hover:bg-violet-50"]:hover { background-color:rgba(167,139,250,.15)!important; }
-        .novus-root.dark-theme [class~="hover:bg-violet-100"]:hover { background-color:rgba(167,139,250,.24)!important; }
-        .novus-root.dark-theme [class~="border-violet-100"] { border-color:rgba(167,139,250,.22)!important; }
-        .novus-root.dark-theme [class~="border-violet-200"] { border-color:rgba(167,139,250,.32)!important; }
-        .novus-root.dark-theme [class~="border-violet-300"] { border-color:rgba(167,139,250,.45)!important; }
-        .novus-root.dark-theme [class~="text-violet-600"], .novus-root.dark-theme [class~="text-violet-700"] { color:#c4b5fd!important; }
-        .novus-root.dark-theme [class~="bg-blue-50"], .novus-root.dark-theme [class~="bg-blue-50/50"], .novus-root.dark-theme [class~="bg-blue-50/60"] { background-color:rgba(96,165,250,.10)!important; }
-        .novus-root.dark-theme [class~="bg-blue-100"] { background-color:rgba(96,165,250,.19)!important; }
-        .novus-root.dark-theme [class~="hover:bg-blue-50"]:hover { background-color:rgba(96,165,250,.15)!important; }
-        .novus-root.dark-theme [class~="hover:bg-blue-100"]:hover { background-color:rgba(96,165,250,.24)!important; }
-        .novus-root.dark-theme [class~="border-blue-100"] { border-color:rgba(96,165,250,.22)!important; }
-        .novus-root.dark-theme [class~="border-blue-200"] { border-color:rgba(96,165,250,.32)!important; }
-        .novus-root.dark-theme [class~="border-blue-300"] { border-color:rgba(96,165,250,.45)!important; }
-        .novus-root.dark-theme [class~="text-blue-700"] { color:#93c5fd!important; }
-        .novus-root.dark-theme [class~="bg-emerald-50"], .novus-root.dark-theme [class~="bg-emerald-50/50"], .novus-root.dark-theme [class~="bg-emerald-50/60"] { background-color:rgba(52,211,153,.10)!important; }
-        .novus-root.dark-theme [class~="bg-emerald-100"] { background-color:rgba(52,211,153,.19)!important; }
-        .novus-root.dark-theme [class~="hover:bg-emerald-50"]:hover { background-color:rgba(52,211,153,.15)!important; }
-        .novus-root.dark-theme [class~="hover:bg-emerald-100"]:hover { background-color:rgba(52,211,153,.24)!important; }
-        .novus-root.dark-theme [class~="border-emerald-100"] { border-color:rgba(52,211,153,.22)!important; }
-        .novus-root.dark-theme [class~="border-emerald-200"] { border-color:rgba(52,211,153,.32)!important; }
-        .novus-root.dark-theme [class~="border-emerald-300"] { border-color:rgba(52,211,153,.45)!important; }
-        .novus-root.dark-theme [class~="text-emerald-600"], .novus-root.dark-theme [class~="text-emerald-700"], .novus-root.dark-theme [class~="text-emerald-800"], .novus-root.dark-theme [class~="text-emerald-900"] { color:#6ee7b7!important; }
-        .novus-root.dark-theme [class~="bg-amber-50"], .novus-root.dark-theme [class~="bg-amber-50/50"], .novus-root.dark-theme [class~="bg-amber-50/60"] { background-color:rgba(251,191,36,.10)!important; }
-        .novus-root.dark-theme [class~="bg-amber-100"] { background-color:rgba(251,191,36,.19)!important; }
-        .novus-root.dark-theme [class~="hover:bg-amber-50"]:hover { background-color:rgba(251,191,36,.15)!important; }
-        .novus-root.dark-theme [class~="hover:bg-amber-100"]:hover { background-color:rgba(251,191,36,.24)!important; }
-        .novus-root.dark-theme [class~="border-amber-100"] { border-color:rgba(251,191,36,.22)!important; }
-        .novus-root.dark-theme [class~="border-amber-200"] { border-color:rgba(251,191,36,.32)!important; }
-        .novus-root.dark-theme [class~="border-amber-300"] { border-color:rgba(251,191,36,.45)!important; }
-        .novus-root.dark-theme [class~="text-amber-600"], .novus-root.dark-theme [class~="text-amber-700"], .novus-root.dark-theme [class~="text-amber-800"] { color:#fcd34d!important; }
-        .novus-root.dark-theme [class~="bg-red-50"], .novus-root.dark-theme [class~="bg-red-50/50"], .novus-root.dark-theme [class~="bg-red-50/60"] { background-color:rgba(248,113,113,.10)!important; }
-        .novus-root.dark-theme [class~="bg-red-100"] { background-color:rgba(248,113,113,.19)!important; }
-        .novus-root.dark-theme [class~="hover:bg-red-50"]:hover { background-color:rgba(248,113,113,.15)!important; }
-        .novus-root.dark-theme [class~="hover:bg-red-100"]:hover { background-color:rgba(248,113,113,.24)!important; }
-        .novus-root.dark-theme [class~="border-red-100"] { border-color:rgba(248,113,113,.22)!important; }
-        .novus-root.dark-theme [class~="border-red-200"] { border-color:rgba(248,113,113,.32)!important; }
-        .novus-root.dark-theme [class~="border-red-300"] { border-color:rgba(248,113,113,.45)!important; }
-        .novus-root.dark-theme [class~="text-red-500"], .novus-root.dark-theme [class~="text-red-600"], .novus-root.dark-theme [class~="text-red-700"] { color:#fca5a5!important; }
-        .novus-root.dark-theme [class~="hover:text-indigo-600"]:hover, .novus-root.dark-theme [class~="hover:text-indigo-700"]:hover { color:#c7d2fe!important; }
-        .novus-root.dark-theme [class~="hover:text-red-500"]:hover, .novus-root.dark-theme [class~="focus:text-red-500"]:focus { color:#fecaca!important; }
-        .novus-root.dark-theme [class~="hover:text-slate-900"]:hover { color:#ffffff!important; }
-        .novus-root.dark-theme [class~="border"], .novus-root.dark-theme [class~="border-t"], .novus-root.dark-theme [class~="border-b"], .novus-root.dark-theme [class~="border-l"], .novus-root.dark-theme [class~="border-r"], .novus-root.dark-theme [class~="border-y"] { border-color:var(--line)!important; }
-        .novus-root.dark-theme [class~="border-slate-100"], .novus-root.dark-theme [class~="border-slate-200"] { border-color:var(--line)!important; }
-        .novus-root.dark-theme [class~="border-slate-300"] { border-color:var(--line-strong)!important; }
-        .novus-root.dark-theme [class~="border-white/10"], .novus-root.dark-theme [class~="border-white/10"] { border-color:rgba(255,255,255,.10)!important; }
-        .novus-root.dark-theme [class~="border-white/15"], .novus-root.dark-theme [class~="border-white/15"] { border-color:rgba(255,255,255,.15)!important; }
-        .novus-root.dark-theme [class~="border-white/20"], .novus-root.dark-theme [class~="border-white/20"] { border-color:rgba(255,255,255,.20)!important; }
-        .novus-root.dark-theme [class~="border-white/25"], .novus-root.dark-theme [class~="hover:border-white/25"] { border-color:rgba(255,255,255,.25)!important; }
-        .novus-root.dark-theme [class~="border-indigo-600"] { border-color:#818cf8!important; }
-        .novus-root.dark-theme [class~="hover:border-indigo-500"]:hover { border-color:#818cf8!important; }
-        .novus-root.dark-theme [class~="focus:border-indigo-400"]:focus, .novus-root.dark-theme [class~="focus:border-emerald-400"]:focus { border-color:#818cf8!important; }
-        .novus-root.dark-theme .divide-y > * + *, .novus-root.dark-theme [class~="divide-slate-100"] > * + * { border-color:var(--line)!important; }
-        .novus-root.dark-theme [class~="ring-slate-200"] { --tw-ring-color:rgba(148,163,184,.22)!important; box-shadow:0 0 0 1px rgba(148,163,184,.22)!important; }
-        .novus-root.dark-theme [class~="focus:ring-indigo-50"]:focus { --tw-ring-color:rgba(129,140,248,.28)!important; }
-        .novus-root.dark-theme [class~="text-slate-900"], .novus-root.dark-theme [class~="text-slate-950"] { color:var(--ink)!important; }
-        .novus-root.dark-theme [class~="text-slate-800"] { color:#dde3ef!important; }
-        .novus-root.dark-theme [class~="text-slate-700"], .novus-root.dark-theme [class~="text-slate-600"] { color:#c0c9db!important; }
-        .novus-root.dark-theme [class~="text-slate-500"], .novus-root.dark-theme [class~="text-slate-400"] { color:#94a0b8!important; }
-        .novus-root.dark-theme [class~="bg-indigo-600"], .novus-root.dark-theme [class~="bg-indigo-700"] { background-image:linear-gradient(180deg,#6b73f2,#5a5fe4)!important; background-color:#5a5fe4!important; color:#fff!important; box-shadow:0 6px 18px -6px rgba(99,102,241,.55), inset 0 1px 0 rgba(255,255,255,.18)!important; }
-        .novus-root.dark-theme [class~="hover:bg-indigo-700"]:hover { background-image:linear-gradient(180deg,#7279f5,#6066ea)!important; }
-        .novus-root.dark-theme [class~="bg-violet-600"], .novus-root.dark-theme [class~="bg-violet-700"] { background-image:linear-gradient(180deg,#8566f2,#7655e6)!important; background-color:#7655e6!important; color:#fff!important; box-shadow:0 6px 18px -6px rgba(139,92,246,.5), inset 0 1px 0 rgba(255,255,255,.18)!important; }
-        .novus-root.dark-theme [class~="hover:bg-violet-700"]:hover { background-image:linear-gradient(180deg,#9275f5,#8362ea)!important; }
-        .novus-root.dark-theme [class~="bg-emerald-600"], .novus-root.dark-theme [class~="bg-emerald-700"] { background-image:linear-gradient(180deg,#13a97c,#0e9569)!important; background-color:#0e9569!important; color:#fff!important; box-shadow:0 6px 18px -6px rgba(16,185,129,.45), inset 0 1px 0 rgba(255,255,255,.16)!important; }
-        .novus-root.dark-theme [class~="hover:bg-emerald-700"]:hover { background-image:linear-gradient(180deg,#19b887,#11a173)!important; }
-        .novus-root.dark-theme [class~="bg-white"][class*="rounded-2xl"], .novus-root.dark-theme [class~="bg-white"][class*="rounded-3xl"], .novus-root.dark-theme [class~="bg-white"][class*="rounded-[2rem]"] { box-shadow:inset 0 1px 0 rgba(255,255,255,.045), 0 14px 34px -18px rgba(0,0,0,.75)!important; border-color:var(--line)!important; }
-        .novus-root.dark-theme .shadow-sm, .novus-root.dark-theme .shadow-md { box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 12px 30px -16px rgba(0,0,0,.7)!important; }
-        .novus-root.dark-theme input, .novus-root.dark-theme textarea, .novus-root.dark-theme select { background:#0f1522!important; color:var(--ink)!important; border-color:var(--line-strong)!important; }
-        .novus-root.dark-theme input:focus, .novus-root.dark-theme textarea:focus, .novus-root.dark-theme select:focus { border-color:#818cf8!important; box-shadow:0 0 0 3px rgba(129,140,248,.22)!important; }
-        .novus-root.dark-theme input::placeholder, .novus-root.dark-theme textarea::placeholder { color:#6f7b94!important; }
-        .novus-root.dark-theme select option { background:#141a28; color:#e9edf5; }
-        .novus-root.dark-theme input[type="checkbox"], .novus-root.dark-theme input[type="radio"], .novus-root.dark-theme input[type="range"] { accent-color:#818cf8; }
-        .novus-root.dark-theme table th { background:var(--surface-soft)!important; color:#dde3ef!important; }
-        .novus-root.dark-theme table td { color:#c0c9db!important; }
-        .novus-root.dark-theme button:disabled { opacity:.45; }
-        .novus-root.dark-theme ::selection { background:rgba(129,140,248,.38); color:#fff; }
-        .novus-root.dark-theme * { scrollbar-color:#2e3a56 transparent; scrollbar-width:thin; }
-        .novus-root.dark-theme ::-webkit-scrollbar { width:10px; height:10px; }
-        .novus-root.dark-theme ::-webkit-scrollbar-thumb { background:#2e3a56; border-radius:9999px; border:2px solid transparent; background-clip:content-box; }
-        .novus-root.dark-theme ::-webkit-scrollbar-track { background:transparent; }
-        .novus-root.dark-theme .novus-card-face { background:linear-gradient(160deg,#182039 0%,#121a2e 100%)!important; border-color:rgba(167,139,250,.28)!important; box-shadow:0 22px 50px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(167,139,250,.06), inset 0 1px 0 rgba(255,255,255,.05)!important; }
-        .novus-root.dark-theme .novus-card-face:hover { border-color:rgba(167,139,250,.5)!important; }
-        .novus-root.dark-theme .novus-prose strong { color:#f3f6fc; }
-        .novus-root.dark-theme .novus-prose pre { background:#070a12!important; border:1px solid var(--line); }
-        .novus-root.dark-theme button[class~="bg-white"][class~="text-slate-950"] { background:linear-gradient(180deg,#f4f6ff,#dfe4ff)!important; color:#10132b!important; border:0!important; box-shadow:0 10px 28px -10px rgba(129,140,248,.7), inset 0 1px 0 #fff!important; }
-        .novus-root.dark-theme button[class~="bg-white"][class~="text-slate-950"]:hover { background:linear-gradient(180deg,#ffffff,#e8ecff)!important; }
-        .novus-root.dark-theme [style*="conic-gradient(#e2e8f0"] { background:conic-gradient(#2a3550 0% 100%)!important; }
-        .novus-root.dark-theme svg [fill="#dbeafe"] { fill:#1e3a5f!important; }
-        .novus-root.dark-theme svg [fill="#e0e7ff"] { fill:#2a3166!important; }
-        .novus-root.dark-theme svg [fill="#ede9fe"] { fill:#3a2b66!important; }
-        .novus-root.dark-theme svg [fill="#cbd5e1"] { fill:#334158!important; }
-        .novus-root.dark-theme svg [fill="#e8e1d6"] { fill:#2c3447!important; }
-        .novus-root.dark-theme svg [fill="#5b3a24"] { fill:#8a6a52!important; }
-        .novus-root.dark-theme svg [fill="#1d4ed8"] { fill:#93c5fd!important; }
-        .novus-root.dark-theme svg [fill="#4338ca"] { fill:#c7d2fe!important; }
-        .novus-root.dark-theme svg [fill="#475569"] { fill:#b4bfd3!important; }
-        .novus-root.dark-theme svg [fill="#64748b"] { fill:#9aa7bf!important; }
-        .novus-root.dark-theme svg [fill="#6d28d9"] { fill:#d8c9ff!important; }
-        .novus-root.dark-theme svg [fill="#15803d"] { fill:#86efac!important; }
-        .novus-root.dark-theme svg [fill="#b91c1c"] { fill:#fca5a5!important; }
-        .novus-root.dark-theme svg [stroke="#e2e8f0"] { stroke:#334158!important; }
-        .novus-root.dark-theme svg [stroke="#d9d0c3"] { stroke:#3b465c!important; }
-        .novus-root.dark-theme svg [stroke="#94a3b8"] { stroke:#6f7e99!important; }
-        .novus-root.dark-theme svg [stroke="#64748b"] { stroke:#8a98b3!important; }
-        .novus-root.dark-theme .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.75); }
-        .novus-root.dark-theme .leaflet-container { background:#0f1522!important; }
-        .novus-root.dark-theme .leaflet-popup-content-wrapper, .novus-root.dark-theme .leaflet-popup-tip { background:#1b2338!important; color:#e9edf5!important; box-shadow:0 10px 30px rgba(0,0,0,.55)!important; }
-        .novus-root.dark-theme .leaflet-bar a { background:#1b2338!important; color:#e9edf5!important; border-color:var(--line)!important; }
-        .novus-root.dark-theme .leaflet-control-attribution { background:rgba(12,16,25,.7)!important; color:#8c98b3!important; }
-        .novus-root.dark-theme .leaflet-control-attribution a { color:#a5b4fc!important; }
+        .schoolsync-root.dark-theme { color-scheme:dark; --surface:#141a28; --surface-soft:#1a2131; --surface-raised:#1c2438; --surface-hover:#232d44; --track:#2a3550; --ink:#e9edf5; --ink-muted:#aab4c8; --line:rgba(148,163,184,.17); --line-strong:rgba(148,163,184,.30); --accent:#a5b4fc; --accent-soft:rgba(129,140,248,.14); background:radial-gradient(1100px 560px at 12% -8%,rgba(99,102,241,.16),transparent 60%),radial-gradient(900px 520px at 100% 0%,rgba(168,85,247,.11),transparent 55%),#0c1019!important; background-attachment:fixed!important; color:var(--ink)!important; }
+        .schoolsync-root.dark-theme [class~="bg-white"], .schoolsync-root.dark-theme [class~="bg-white/95"], .schoolsync-root.dark-theme [class~="bg-white/90"] { background-color:var(--surface)!important; }
+        .schoolsync-root.dark-theme [class~="focus:bg-white"]:focus { background-color:var(--surface)!important; }
+        .schoolsync-root.dark-theme nav[class~="bg-white/95"], .schoolsync-root.dark-theme nav { background-color:rgba(12,16,25,.78)!important; -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); border-color:var(--line)!important; }
+        .schoolsync-root.dark-theme [class~="bg-slate-50"], .schoolsync-root.dark-theme [class~="bg-slate-50/60"] { background-color:var(--surface-soft)!important; }
+        .schoolsync-root.dark-theme [class~="bg-slate-100"] { background-color:var(--surface-raised)!important; }
+        .schoolsync-root.dark-theme [class~="bg-slate-200"], .schoolsync-root.dark-theme [class~="bg-slate-200/70"] { background-color:var(--track)!important; }
+        .schoolsync-root.dark-theme [class~="bg-slate-900"] { background-color:#1b2438!important; }
+        .schoolsync-root.dark-theme [class~="bg-slate-950"], .schoolsync-root.dark-theme [class~="bg-slate-950/35"] { background-color:#070a12!important; border:1px solid var(--line); }
+        .schoolsync-root.dark-theme [class~="hover:bg-slate-50"]:hover, .schoolsync-root.dark-theme [class~="hover:bg-white"]:hover { background-color:var(--surface-hover)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-slate-100"]:hover { background-color:#2a3550!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-slate-800"]:hover { background-color:#2c3752!important; }
+        .schoolsync-root.dark-theme [class~="bg-indigo-50"], .schoolsync-root.dark-theme [class~="bg-indigo-50/50"], .schoolsync-root.dark-theme [class~="bg-indigo-50/60"] { background-color:rgba(129,140,248,.10)!important; }
+        .schoolsync-root.dark-theme [class~="bg-indigo-100"] { background-color:rgba(129,140,248,.19)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-indigo-50"]:hover { background-color:rgba(129,140,248,.15)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-indigo-100"]:hover { background-color:rgba(129,140,248,.24)!important; }
+        .schoolsync-root.dark-theme [class~="border-indigo-100"] { border-color:rgba(129,140,248,.22)!important; }
+        .schoolsync-root.dark-theme [class~="border-indigo-200"] { border-color:rgba(129,140,248,.32)!important; }
+        .schoolsync-root.dark-theme [class~="border-indigo-300"] { border-color:rgba(129,140,248,.45)!important; }
+        .schoolsync-root.dark-theme [class~="text-indigo-600"], .schoolsync-root.dark-theme [class~="text-indigo-700"], .schoolsync-root.dark-theme [class~="text-indigo-800"] { color:#aab4ff!important; }
+        .schoolsync-root.dark-theme [class~="bg-violet-50"], .schoolsync-root.dark-theme [class~="bg-violet-50/50"], .schoolsync-root.dark-theme [class~="bg-violet-50/60"] { background-color:rgba(167,139,250,.10)!important; }
+        .schoolsync-root.dark-theme [class~="bg-violet-100"] { background-color:rgba(167,139,250,.19)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-violet-50"]:hover { background-color:rgba(167,139,250,.15)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-violet-100"]:hover { background-color:rgba(167,139,250,.24)!important; }
+        .schoolsync-root.dark-theme [class~="border-violet-100"] { border-color:rgba(167,139,250,.22)!important; }
+        .schoolsync-root.dark-theme [class~="border-violet-200"] { border-color:rgba(167,139,250,.32)!important; }
+        .schoolsync-root.dark-theme [class~="border-violet-300"] { border-color:rgba(167,139,250,.45)!important; }
+        .schoolsync-root.dark-theme [class~="text-violet-600"], .schoolsync-root.dark-theme [class~="text-violet-700"] { color:#c4b5fd!important; }
+        .schoolsync-root.dark-theme [class~="bg-blue-50"], .schoolsync-root.dark-theme [class~="bg-blue-50/50"], .schoolsync-root.dark-theme [class~="bg-blue-50/60"] { background-color:rgba(96,165,250,.10)!important; }
+        .schoolsync-root.dark-theme [class~="bg-blue-100"] { background-color:rgba(96,165,250,.19)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-blue-50"]:hover { background-color:rgba(96,165,250,.15)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-blue-100"]:hover { background-color:rgba(96,165,250,.24)!important; }
+        .schoolsync-root.dark-theme [class~="border-blue-100"] { border-color:rgba(96,165,250,.22)!important; }
+        .schoolsync-root.dark-theme [class~="border-blue-200"] { border-color:rgba(96,165,250,.32)!important; }
+        .schoolsync-root.dark-theme [class~="border-blue-300"] { border-color:rgba(96,165,250,.45)!important; }
+        .schoolsync-root.dark-theme [class~="text-blue-700"] { color:#93c5fd!important; }
+        .schoolsync-root.dark-theme [class~="bg-emerald-50"], .schoolsync-root.dark-theme [class~="bg-emerald-50/50"], .schoolsync-root.dark-theme [class~="bg-emerald-50/60"] { background-color:rgba(52,211,153,.10)!important; }
+        .schoolsync-root.dark-theme [class~="bg-emerald-100"] { background-color:rgba(52,211,153,.19)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-emerald-50"]:hover { background-color:rgba(52,211,153,.15)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-emerald-100"]:hover { background-color:rgba(52,211,153,.24)!important; }
+        .schoolsync-root.dark-theme [class~="border-emerald-100"] { border-color:rgba(52,211,153,.22)!important; }
+        .schoolsync-root.dark-theme [class~="border-emerald-200"] { border-color:rgba(52,211,153,.32)!important; }
+        .schoolsync-root.dark-theme [class~="border-emerald-300"] { border-color:rgba(52,211,153,.45)!important; }
+        .schoolsync-root.dark-theme [class~="text-emerald-600"], .schoolsync-root.dark-theme [class~="text-emerald-700"], .schoolsync-root.dark-theme [class~="text-emerald-800"], .schoolsync-root.dark-theme [class~="text-emerald-900"] { color:#6ee7b7!important; }
+        .schoolsync-root.dark-theme [class~="bg-amber-50"], .schoolsync-root.dark-theme [class~="bg-amber-50/50"], .schoolsync-root.dark-theme [class~="bg-amber-50/60"] { background-color:rgba(251,191,36,.10)!important; }
+        .schoolsync-root.dark-theme [class~="bg-amber-100"] { background-color:rgba(251,191,36,.19)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-amber-50"]:hover { background-color:rgba(251,191,36,.15)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-amber-100"]:hover { background-color:rgba(251,191,36,.24)!important; }
+        .schoolsync-root.dark-theme [class~="border-amber-100"] { border-color:rgba(251,191,36,.22)!important; }
+        .schoolsync-root.dark-theme [class~="border-amber-200"] { border-color:rgba(251,191,36,.32)!important; }
+        .schoolsync-root.dark-theme [class~="border-amber-300"] { border-color:rgba(251,191,36,.45)!important; }
+        .schoolsync-root.dark-theme [class~="text-amber-600"], .schoolsync-root.dark-theme [class~="text-amber-700"], .schoolsync-root.dark-theme [class~="text-amber-800"] { color:#fcd34d!important; }
+        .schoolsync-root.dark-theme [class~="bg-red-50"], .schoolsync-root.dark-theme [class~="bg-red-50/50"], .schoolsync-root.dark-theme [class~="bg-red-50/60"] { background-color:rgba(248,113,113,.10)!important; }
+        .schoolsync-root.dark-theme [class~="bg-red-100"] { background-color:rgba(248,113,113,.19)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-red-50"]:hover { background-color:rgba(248,113,113,.15)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-red-100"]:hover { background-color:rgba(248,113,113,.24)!important; }
+        .schoolsync-root.dark-theme [class~="border-red-100"] { border-color:rgba(248,113,113,.22)!important; }
+        .schoolsync-root.dark-theme [class~="border-red-200"] { border-color:rgba(248,113,113,.32)!important; }
+        .schoolsync-root.dark-theme [class~="border-red-300"] { border-color:rgba(248,113,113,.45)!important; }
+        .schoolsync-root.dark-theme [class~="text-red-500"], .schoolsync-root.dark-theme [class~="text-red-600"], .schoolsync-root.dark-theme [class~="text-red-700"] { color:#fca5a5!important; }
+        .schoolsync-root.dark-theme [class~="hover:text-indigo-600"]:hover, .schoolsync-root.dark-theme [class~="hover:text-indigo-700"]:hover { color:#c7d2fe!important; }
+        .schoolsync-root.dark-theme [class~="hover:text-red-500"]:hover, .schoolsync-root.dark-theme [class~="focus:text-red-500"]:focus { color:#fecaca!important; }
+        .schoolsync-root.dark-theme [class~="hover:text-slate-900"]:hover { color:#ffffff!important; }
+        .schoolsync-root.dark-theme [class~="border"], .schoolsync-root.dark-theme [class~="border-t"], .schoolsync-root.dark-theme [class~="border-b"], .schoolsync-root.dark-theme [class~="border-l"], .schoolsync-root.dark-theme [class~="border-r"], .schoolsync-root.dark-theme [class~="border-y"] { border-color:var(--line)!important; }
+        .schoolsync-root.dark-theme [class~="border-slate-100"], .schoolsync-root.dark-theme [class~="border-slate-200"] { border-color:var(--line)!important; }
+        .schoolsync-root.dark-theme [class~="border-slate-300"] { border-color:var(--line-strong)!important; }
+        .schoolsync-root.dark-theme [class~="border-white/10"], .schoolsync-root.dark-theme [class~="border-white/10"] { border-color:rgba(255,255,255,.10)!important; }
+        .schoolsync-root.dark-theme [class~="border-white/15"], .schoolsync-root.dark-theme [class~="border-white/15"] { border-color:rgba(255,255,255,.15)!important; }
+        .schoolsync-root.dark-theme [class~="border-white/20"], .schoolsync-root.dark-theme [class~="border-white/20"] { border-color:rgba(255,255,255,.20)!important; }
+        .schoolsync-root.dark-theme [class~="border-white/25"], .schoolsync-root.dark-theme [class~="hover:border-white/25"] { border-color:rgba(255,255,255,.25)!important; }
+        .schoolsync-root.dark-theme [class~="border-indigo-600"] { border-color:#818cf8!important; }
+        .schoolsync-root.dark-theme [class~="hover:border-indigo-500"]:hover { border-color:#818cf8!important; }
+        .schoolsync-root.dark-theme [class~="focus:border-indigo-400"]:focus, .schoolsync-root.dark-theme [class~="focus:border-emerald-400"]:focus { border-color:#818cf8!important; }
+        .schoolsync-root.dark-theme .divide-y > * + *, .schoolsync-root.dark-theme [class~="divide-slate-100"] > * + * { border-color:var(--line)!important; }
+        .schoolsync-root.dark-theme [class~="ring-slate-200"] { --tw-ring-color:rgba(148,163,184,.22)!important; box-shadow:0 0 0 1px rgba(148,163,184,.22)!important; }
+        .schoolsync-root.dark-theme [class~="focus:ring-indigo-50"]:focus { --tw-ring-color:rgba(129,140,248,.28)!important; }
+        .schoolsync-root.dark-theme [class~="text-slate-900"], .schoolsync-root.dark-theme [class~="text-slate-950"] { color:var(--ink)!important; }
+        .schoolsync-root.dark-theme [class~="text-slate-800"] { color:#dde3ef!important; }
+        .schoolsync-root.dark-theme [class~="text-slate-700"], .schoolsync-root.dark-theme [class~="text-slate-600"] { color:#c0c9db!important; }
+        .schoolsync-root.dark-theme [class~="text-slate-500"], .schoolsync-root.dark-theme [class~="text-slate-400"] { color:#94a0b8!important; }
+        .schoolsync-root.dark-theme [class~="bg-indigo-600"], .schoolsync-root.dark-theme [class~="bg-indigo-700"] { background-image:linear-gradient(180deg,#6b73f2,#5a5fe4)!important; background-color:#5a5fe4!important; color:#fff!important; box-shadow:0 6px 18px -6px rgba(99,102,241,.55), inset 0 1px 0 rgba(255,255,255,.18)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-indigo-700"]:hover { background-image:linear-gradient(180deg,#7279f5,#6066ea)!important; }
+        .schoolsync-root.dark-theme [class~="bg-violet-600"], .schoolsync-root.dark-theme [class~="bg-violet-700"] { background-image:linear-gradient(180deg,#8566f2,#7655e6)!important; background-color:#7655e6!important; color:#fff!important; box-shadow:0 6px 18px -6px rgba(139,92,246,.5), inset 0 1px 0 rgba(255,255,255,.18)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-violet-700"]:hover { background-image:linear-gradient(180deg,#9275f5,#8362ea)!important; }
+        .schoolsync-root.dark-theme [class~="bg-emerald-600"], .schoolsync-root.dark-theme [class~="bg-emerald-700"] { background-image:linear-gradient(180deg,#13a97c,#0e9569)!important; background-color:#0e9569!important; color:#fff!important; box-shadow:0 6px 18px -6px rgba(16,185,129,.45), inset 0 1px 0 rgba(255,255,255,.16)!important; }
+        .schoolsync-root.dark-theme [class~="hover:bg-emerald-700"]:hover { background-image:linear-gradient(180deg,#19b887,#11a173)!important; }
+        .schoolsync-root.dark-theme [class~="bg-white"][class*="rounded-2xl"], .schoolsync-root.dark-theme [class~="bg-white"][class*="rounded-3xl"], .schoolsync-root.dark-theme [class~="bg-white"][class*="rounded-[2rem]"] { box-shadow:inset 0 1px 0 rgba(255,255,255,.045), 0 14px 34px -18px rgba(0,0,0,.75)!important; border-color:var(--line)!important; }
+        .schoolsync-root.dark-theme .shadow-sm, .schoolsync-root.dark-theme .shadow-md { box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 12px 30px -16px rgba(0,0,0,.7)!important; }
+        .schoolsync-root.dark-theme input, .schoolsync-root.dark-theme textarea, .schoolsync-root.dark-theme select { background:#0f1522!important; color:var(--ink)!important; border-color:var(--line-strong)!important; }
+        .schoolsync-root.dark-theme input:focus, .schoolsync-root.dark-theme textarea:focus, .schoolsync-root.dark-theme select:focus { border-color:#818cf8!important; box-shadow:0 0 0 3px rgba(129,140,248,.22)!important; }
+        .schoolsync-root.dark-theme input::placeholder, .schoolsync-root.dark-theme textarea::placeholder { color:#6f7b94!important; }
+        .schoolsync-root.dark-theme select option { background:#141a28; color:#e9edf5; }
+        .schoolsync-root.dark-theme input[type="checkbox"], .schoolsync-root.dark-theme input[type="radio"], .schoolsync-root.dark-theme input[type="range"] { accent-color:#818cf8; }
+        .schoolsync-root.dark-theme table th { background:var(--surface-soft)!important; color:#dde3ef!important; }
+        .schoolsync-root.dark-theme table td { color:#c0c9db!important; }
+        .schoolsync-root.dark-theme button:disabled { opacity:.45; }
+        .schoolsync-root.dark-theme ::selection { background:rgba(129,140,248,.38); color:#fff; }
+        .schoolsync-root.dark-theme * { scrollbar-color:#2e3a56 transparent; scrollbar-width:thin; }
+        .schoolsync-root.dark-theme ::-webkit-scrollbar { width:10px; height:10px; }
+        .schoolsync-root.dark-theme ::-webkit-scrollbar-thumb { background:#2e3a56; border-radius:9999px; border:2px solid transparent; background-clip:content-box; }
+        .schoolsync-root.dark-theme ::-webkit-scrollbar-track { background:transparent; }
+        .schoolsync-root.dark-theme .schoolsync-card-face { background:linear-gradient(160deg,#182039 0%,#121a2e 100%)!important; border-color:rgba(167,139,250,.28)!important; box-shadow:0 22px 50px -24px rgba(0,0,0,.85), 0 0 0 1px rgba(167,139,250,.06), inset 0 1px 0 rgba(255,255,255,.05)!important; }
+        .schoolsync-root.dark-theme .schoolsync-card-face:hover { border-color:rgba(167,139,250,.5)!important; }
+        .schoolsync-root.dark-theme .schoolsync-prose strong { color:#f3f6fc; }
+        .schoolsync-root.dark-theme .schoolsync-prose pre { background:#070a12!important; border:1px solid var(--line); }
+        .schoolsync-root.dark-theme button[class~="bg-white"][class~="text-slate-950"] { background:linear-gradient(180deg,#f4f6ff,#dfe4ff)!important; color:#10132b!important; border:0!important; box-shadow:0 10px 28px -10px rgba(129,140,248,.7), inset 0 1px 0 #fff!important; }
+        .schoolsync-root.dark-theme button[class~="bg-white"][class~="text-slate-950"]:hover { background:linear-gradient(180deg,#ffffff,#e8ecff)!important; }
+        .schoolsync-root.dark-theme [style*="conic-gradient(#e2e8f0"] { background:conic-gradient(#2a3550 0% 100%)!important; }
+        .schoolsync-root.dark-theme svg [fill="#dbeafe"] { fill:#1e3a5f!important; }
+        .schoolsync-root.dark-theme svg [fill="#e0e7ff"] { fill:#2a3166!important; }
+        .schoolsync-root.dark-theme svg [fill="#ede9fe"] { fill:#3a2b66!important; }
+        .schoolsync-root.dark-theme svg [fill="#cbd5e1"] { fill:#334158!important; }
+        .schoolsync-root.dark-theme svg [fill="#e8e1d6"] { fill:#2c3447!important; }
+        .schoolsync-root.dark-theme svg [fill="#5b3a24"] { fill:#8a6a52!important; }
+        .schoolsync-root.dark-theme svg [fill="#1d4ed8"] { fill:#93c5fd!important; }
+        .schoolsync-root.dark-theme svg [fill="#4338ca"] { fill:#c7d2fe!important; }
+        .schoolsync-root.dark-theme svg [fill="#475569"] { fill:#b4bfd3!important; }
+        .schoolsync-root.dark-theme svg [fill="#64748b"] { fill:#9aa7bf!important; }
+        .schoolsync-root.dark-theme svg [fill="#6d28d9"] { fill:#d8c9ff!important; }
+        .schoolsync-root.dark-theme svg [fill="#15803d"] { fill:#86efac!important; }
+        .schoolsync-root.dark-theme svg [fill="#b91c1c"] { fill:#fca5a5!important; }
+        .schoolsync-root.dark-theme svg [stroke="#e2e8f0"] { stroke:#334158!important; }
+        .schoolsync-root.dark-theme svg [stroke="#d9d0c3"] { stroke:#3b465c!important; }
+        .schoolsync-root.dark-theme svg [stroke="#94a3b8"] { stroke:#6f7e99!important; }
+        .schoolsync-root.dark-theme svg [stroke="#64748b"] { stroke:#8a98b3!important; }
+        .schoolsync-root.dark-theme .leaflet-tile-pane { filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.88) saturate(.75); }
+        .schoolsync-root.dark-theme .leaflet-container { background:#0f1522!important; }
+        .schoolsync-root.dark-theme .leaflet-popup-content-wrapper, .schoolsync-root.dark-theme .leaflet-popup-tip { background:#1b2338!important; color:#e9edf5!important; box-shadow:0 10px 30px rgba(0,0,0,.55)!important; }
+        .schoolsync-root.dark-theme .leaflet-bar a { background:#1b2338!important; color:#e9edf5!important; border-color:var(--line)!important; }
+        .schoolsync-root.dark-theme .leaflet-control-attribution { background:rgba(12,16,25,.7)!important; color:#8c98b3!important; }
+        .schoolsync-root.dark-theme .leaflet-control-attribution a { color:#a5b4fc!important; }
 
         /* Flashcard flip + AI loading shimmer (both themes) */
-        @keyframes novusFlip { from { opacity:0; transform:perspective(900px) rotateX(55deg) scale(.97); } to { opacity:1; transform:none; } }
-        .novus-flip { animation:novusFlip .34s cubic-bezier(.2,.7,.2,1) both; transform-origin:50% 60%; }
-        @keyframes novusPulse { 0%,100% { opacity:.4; } 50% { opacity:1; } }
-        .novus-shimmer { animation:novusPulse 1.4s ease-in-out infinite; }
-        @media (prefers-reduced-motion: reduce) { .novus-flip, .novus-shimmer { animation:none; } }
-        .novus-root .novus-prose sub, .novus-root .novus-prose sup { font-size:.72em; line-height:0; }
+        @keyframes schoolsyncFlip { from { opacity:0; transform:perspective(900px) rotateX(55deg) scale(.97); } to { opacity:1; transform:none; } }
+        .schoolsync-flip { animation:schoolsyncFlip .34s cubic-bezier(.2,.7,.2,1) both; transform-origin:50% 60%; }
+        @keyframes schoolsyncPulse { 0%,100% { opacity:.4; } 50% { opacity:1; } }
+        .schoolsync-shimmer { animation:schoolsyncPulse 1.4s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) { .schoolsync-flip, .schoolsync-shimmer { animation:none; } }
+        .schoolsync-root .schoolsync-prose sub, .schoolsync-root .schoolsync-prose sup { font-size:.72em; line-height:0; }
       `}</style>
       {/* NAVIGATION */}
 
@@ -1679,7 +1679,7 @@ export default function Home() {
             </div>
 
             <div>
-              <h1 className="text-lg font-bold tracking-tight">Novus</h1>
+              <h1 className="text-lg font-bold tracking-tight">SchoolSync</h1>
               <p className="text-xs text-slate-500">Your life, organized.</p>
             </div>
           </button>
@@ -1717,7 +1717,7 @@ export default function Home() {
               <div className="relative max-w-3xl">
                 <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-4 py-2 text-sm text-indigo-100 backdrop-blur"><span className="h-2 w-2 rounded-full bg-emerald-400"/> Your student life, in one place</div>
                 <h2 className="text-5xl font-black tracking-tight sm:text-7xl">Make room for<br/><span className="bg-gradient-to-r from-indigo-300 via-violet-200 to-fuchsia-200 bg-clip-text text-transparent">what matters.</span></h2>
-                <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">Meet Novus — a smarter workspace for your studies, plans, focus sessions and everyday decisions.</p>
+                <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">Meet SchoolSync — a smarter workspace for your studies, plans, focus sessions and everyday decisions.</p>
                 <div className="mt-9 flex flex-wrap gap-3"><button onClick={() => setActiveView("dashboard")} className="rounded-xl bg-white px-6 py-3 font-bold text-slate-950 shadow-lg transition hover:-translate-y-0.5">Open workspace ↗</button><button onClick={() => { setFunLabTab("meetup"); setActiveView("funlab"); }} className="rounded-xl border border-white/25 bg-white/10 px-6 py-3 font-semibold text-white backdrop-blur transition hover:bg-white/15">Plan a meetup</button></div>
               </div>
               <div className="relative mt-16 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -1793,7 +1793,7 @@ export default function Home() {
 
                     <p className="mt-1 text-sm text-slate-500">
                       Paste text, or add a screenshot or photo of a chat, notice or
-                      timetable. Novus will organize it for you.
+                      timetable. SchoolSync will organize it for you.
                     </p>
                   </div>
 
@@ -2349,7 +2349,7 @@ History presentation due Monday.`}
               <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
                 <div>
                   <div className="mb-3 inline-flex rounded-full bg-white px-3 py-1 text-xs font-bold text-indigo-600 shadow-sm">
-                    ✨ NOVUS AI
+                    ✨ SCHOOLSYNC AI
                   </div>
 
                   <h3 className="text-2xl font-bold text-slate-950">
@@ -2357,7 +2357,7 @@ History presentation due Monday.`}
                   </h3>
 
                   <p className="mt-2 max-w-2xl text-slate-600">
-                    Paste your messy school information and let Novus turn it
+                    Paste your messy school information and let SchoolSync turn it
                     into a clear plan you can actually follow.
                   </p>
                 </div>
@@ -2369,7 +2369,7 @@ History presentation due Monday.`}
                   }}
                   className="shrink-0 rounded-xl bg-indigo-600 px-5 py-3 font-semibold text-white transition hover:bg-indigo-700"
                 >
-                  Try Novus →
+                  Try SchoolSync →
                 </button>
               </div>
             </section>
@@ -2467,9 +2467,9 @@ History presentation due Monday.`}
             {undoCard&&<div role="status" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"><span>Card deleted{undoCard.mode==="pdf"?" from the course deck":""}.</span><button onClick={undoDelete} className="font-semibold underline">Undo</button></div>}
             <div ref={flashcardCardRef} className="scroll-mt-28">{filteredFlashcardIndices.length > 0 && currentFlashcardIndex !== undefined ? (<div>
               <div className="mb-3 flex items-center justify-between text-sm text-slate-500"><span>{flashcardIndex+1} / {filteredFlashcardIndices.length}</span><span>{activeDeck[currentFlashcardIndex].topic}</span></div>
-              <button onClick={() => setFlashcardFlipped((v)=>!v)} className="novus-card-face group min-h-[340px] w-full rounded-3xl border border-violet-100 bg-white p-8 text-left shadow-sm transition hover:shadow-lg sm:p-12">
+              <button onClick={() => setFlashcardFlipped((v)=>!v)} className="schoolsync-card-face group min-h-[340px] w-full rounded-3xl border border-violet-100 bg-white p-8 text-left shadow-sm transition hover:shadow-lg sm:p-12">
                 <div className="mb-8 flex items-center justify-between"><span className="flex items-center gap-2"><span className="rounded-full bg-violet-100 px-3 py-1 text-xs font-bold uppercase tracking-wide text-violet-700">{flashcardFlipped ? "Answer" : "Question"}</span>{deckMode==="ai"&&aiCards.length>0&&<span className="rounded-full bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700">✨ AI</span>}</span><span className="text-sm text-slate-400">Click to flip ↻</span></div>
-                <div key={`${deckMode}-${currentFlashcardIndex}-${flashcardFlipped}`} className="novus-flip flex min-h-[190px] items-center justify-center"><RichText align="center" size="card" className="max-w-3xl" text={flashcardFlipped ? activeDeck[currentFlashcardIndex].answer : activeDeck[currentFlashcardIndex].question}/></div><p className="mt-6 text-center text-sm text-slate-400">{flashcardFlipped ? "Click to return to the question" : "Try answering before you reveal it"}</p>
+                <div key={`${deckMode}-${currentFlashcardIndex}-${flashcardFlipped}`} className="schoolsync-flip flex min-h-[190px] items-center justify-center"><RichText align="center" size="card" className="max-w-3xl" text={flashcardFlipped ? activeDeck[currentFlashcardIndex].answer : activeDeck[currentFlashcardIndex].question}/></div><p className="mt-6 text-center text-sm text-slate-400">{flashcardFlipped ? "Click to return to the question" : "Try answering before you reveal it"}</p>
               </button>
               <div className="mt-5 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-violet-500 transition-all" style={{width:`${((flashcardIndex+1)/filteredFlashcardIndices.length)*100}%`}} /></div>
               <div className="mt-5 flex items-center justify-between gap-3"><button disabled={flashcardIndex===0} onClick={()=>{setFlashcardIndex((i)=>Math.max(0,i-1));setFlashcardFlipped(false);}} className="rounded-xl border bg-white px-5 py-3 font-semibold disabled:opacity-40">← Previous</button><button onClick={()=>setFlashcardFlipped((v)=>!v)} className="rounded-xl bg-violet-600 px-5 py-3 font-semibold text-white hover:bg-violet-700">{flashcardFlipped?"Hide answer":"Reveal answer"}</button><button disabled={flashcardIndex>=filteredFlashcardIndices.length-1} onClick={()=>{setFlashcardIndex((i)=>Math.min(filteredFlashcardIndices.length-1,i+1));setFlashcardFlipped(false);}} className="rounded-xl border bg-white px-5 py-3 font-semibold disabled:opacity-40">Next →</button></div>
@@ -2503,7 +2503,7 @@ History presentation due Monday.`}
         {/* FOOTER */}
 
         <footer className="py-10 text-center text-sm text-slate-400">
-          Novus • A workspace for students.
+          SchoolSync • A workspace for students.
         </footer>
       </div>
     </main>
@@ -2517,7 +2517,7 @@ History presentation due Monday.`}
 type PomoMode = "focus" | "short" | "long";
 type RainLevel = "off" | "light" | "steady" | "heavy";
 
-const POMO_STORAGE_KEY = "novus-pomodoro-v1";
+const POMO_STORAGE_KEY = "schoolsync-pomodoro-v1";
 const POMO_LABELS: Record<PomoMode, string> = {
   focus: "Focus",
   short: "Short break",
@@ -3106,7 +3106,7 @@ function PomodoroTab({ tasks, active }: { tasks: Task[]; active: boolean }) {
 
   useEffect(() => {
     if (running) {
-      document.title = `${pomoClock(remainingMs)} · ${POMO_LABELS[mode]} — Novus`;
+      document.title = `${pomoClock(remainingMs)} · ${POMO_LABELS[mode]} — SchoolSync`;
     } else if (originalTitleRef.current) {
       document.title = originalTitleRef.current;
     }
@@ -4010,7 +4010,7 @@ function MeetupTab() {
         <h2 className="mt-1 text-3xl font-bold">Best meeting point</h2>
         <p className="mt-2 text-slate-500">
           Type places any way you like: a neighbourhood, a landmark, a nickname, even with typos. AI works out where
-          each one is, then Novus finds a fair spot using real roads, so everyone travels about the same distance,
+          each one is, then SchoolSync finds a fair spot using real roads, so everyone travels about the same distance,
           and gives each person turn-by-turn directions.
         </p>
       </div>
@@ -4535,7 +4535,7 @@ function RichText({ text, className = "", align = "left", size = "sm", streaming
   const base = size === "card" ? "text-2xl font-semibold leading-snug text-slate-900 sm:text-3xl" : "text-sm leading-relaxed text-slate-700";
 
   return (
-    <div className={`novus-prose space-y-3 ${base} ${className}`}>
+    <div className={`schoolsync-prose space-y-3 ${base} ${className}`}>
       {blocks.map((b, bi) => {
         const k = `b${bi}`;
         switch (b.t) {
@@ -4617,7 +4617,7 @@ function RichText({ text, className = "", align = "left", size = "sm", streaming
       })}
       {streaming && (
         <div className="flex items-center gap-2 text-xs text-slate-500" role="status">
-          <span aria-hidden="true" className="novus-shimmer h-2 w-2 rounded-full bg-indigo-500" />
+          <span aria-hidden="true" className="schoolsync-shimmer h-2 w-2 rounded-full bg-indigo-500" />
           Writing…
         </div>
       )}
@@ -4629,7 +4629,7 @@ function AiSkeleton({ lines = 4 }: { lines?: number }) {
   return (
     <div role="status" aria-label="The AI is thinking" className="mt-4 space-y-2.5 rounded-xl border border-slate-200 bg-white p-5">
       {Array.from({ length: lines }).map((_, i) => (
-        <div key={i} className="novus-shimmer h-3 rounded-full bg-slate-200" style={{ width: `${94 - i * 13}%`, animationDelay: `${i * 120}ms` }} />
+        <div key={i} className="schoolsync-shimmer h-3 rounded-full bg-slate-200" style={{ width: `${94 - i * 13}%`, animationDelay: `${i * 120}ms` }} />
       ))}
     </div>
   );
@@ -4668,7 +4668,7 @@ function VisualLab() {
     }
   }
 
-  return <section className="space-y-6"><div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-violet-900 to-slate-900 p-8 text-white sm:p-12"><p className="text-xs font-bold uppercase tracking-[.25em] text-violet-200">NOVUS · INTERACTIVE VISUAL LAB</p><h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Electronics, made alive.</h2><p className="mt-4 max-w-2xl text-violet-100">Explore circuits by changing inputs, bias, and modes. Visuals are reconstructed from your PDFs—excluding the JPEG question sheet.</p><div className="mt-6 flex flex-wrap gap-2">{['Semiconductors','Rectifiers','Logic','Number systems'].map(x=><span key={x} className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm">{x}</span>)}</div></div>
+  return <section className="space-y-6"><div className="overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-violet-900 to-slate-900 p-8 text-white sm:p-12"><p className="text-xs font-bold uppercase tracking-[.25em] text-violet-200">SCHOOLSYNC · INTERACTIVE VISUAL LAB</p><h2 className="mt-3 text-4xl font-black tracking-tight sm:text-5xl">Electronics, made alive.</h2><p className="mt-4 max-w-2xl text-violet-100">Explore circuits by changing inputs, bias, and modes. Visuals are reconstructed from your PDFs—excluding the JPEG question sheet.</p><div className="mt-6 flex flex-wrap gap-2">{['Semiconductors','Rectifiers','Logic','Number systems'].map(x=><span key={x} className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm">{x}</span>)}</div></div>
     <div className="grid gap-5 xl:grid-cols-2">
       <VisualLabCard title="PN junction · Bias explorer" tag="ESC Module 1"><div className="flex gap-2"><button type="button" onClick={()=>setBias('forward')} className={`rounded-xl px-4 py-2 font-semibold ${bias==='forward'?'bg-indigo-600 text-white':'bg-slate-100'}`}>Forward bias</button><button type="button" onClick={()=>setBias('reverse')} className={`rounded-xl px-4 py-2 font-semibold ${bias==='reverse'?'bg-indigo-600 text-white':'bg-slate-100'}`}>Reverse bias</button><button type="button" onClick={()=>setBias('none')} className={`rounded-xl px-4 py-2 font-semibold ${bias==='none'?'bg-indigo-600 text-white':'bg-slate-100'}`}>Unbiased</button></div><svg viewBox="0 0 620 230" className="mt-4 w-full"><rect x="35" y="55" width="245" height="110" rx="12" fill="#dbeafe"/><rect x="340" y="55" width="245" height="110" rx="12" fill="#e0e7ff"/><rect x="280" y="55" width={bias==='reverse'?100:bias==='forward'?36:65} height="110" fill="#cbd5e1"/><text x="145" y="45" textAnchor="middle" fontSize="22" fill="#1d4ed8">P-type · holes</text><text x="465" y="45" textAnchor="middle" fontSize="22" fill="#4338ca">N-type · electrons</text><text x="310" y="190" textAnchor="middle" fontSize="16" fill="#475569">{bias==='reverse'?'WIDE depletion region':bias==='forward'?'NARROW depletion region':'Depletion region'}</text>{Array.from({length:10},(_,i)=><g key={i}><circle cx={70+i*20} cy="110" r="5" fill="#2563eb"/><circle cx={400+i*17} cy="110" r="5" fill="#4f46e5"/></g>)}{bias==='forward'?<g><path d="M250 105 L305 105 L295 95 M305 105 L295 115" stroke="#16a34a" strokeWidth="4" fill="none"/><text x="310" y="25" textAnchor="middle" fill="#15803d">Carrier flow ↑</text></g>:bias==='reverse'?<text x="310" y="25" textAnchor="middle" fill="#b91c1c">Carrier flow suppressed</text>:null}</svg><p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{bias==='forward'?'Positive at P, negative at N: barrier and depletion width shrink; current flows.':bias==='reverse'?'Positive at N, negative at P: depletion width expands; only tiny leakage current normally flows.':'No external bias: built-in barrier and depletion region remain.'}</p><div className="mt-3 grid grid-cols-2 gap-3 text-sm"><div className="rounded-xl bg-blue-50 p-3"><b>Si knee</b><p>≈ 0.7 V</p></div><div className="rounded-xl bg-violet-50 p-3"><b>Ge knee</b><p>≈ 0.3 V</p></div></div></VisualLabCard>
       <VisualLabCard title="Rectifier waveform studio" tag="Rectifier PDF"><div className="flex flex-wrap gap-2">{[['half','Half-wave'],['full','Centre-tapped'],['bridge','Bridge']].map(([v,l])=><button type="button" key={v} onClick={()=>setRectifier(v)} className={`rounded-xl px-3 py-2 text-sm font-semibold ${rectifier===v?'bg-indigo-600 text-white':'bg-slate-100'}`}>{l}</button>)}</div><label className="mt-4 flex items-center gap-2 text-sm"><input type="checkbox" checked={filter} onChange={e=>setFilter(e.target.checked)}/> Add capacitor filter (illustrative ripple)</label><svg viewBox="0 0 620 260" className="mt-4 w-full"><g stroke="#e2e8f0" strokeWidth="1">{[40,80,120,160,200].map(y=><line key={y} x1="0" y1={y} x2="620" y2={y}/>)}<line x1="0" y1="110" x2="620" y2="110"/></g><path d={wave('sine')} stroke="#94a3b8" strokeWidth="3" fill="none"/><path d={wave(filter?'filtered':rectifier)} stroke="#4f46e5" strokeWidth="4" fill="none"/><text x="10" y="20" fill="#64748b" fontSize="15">Input (grey) · Output (indigo)</text><text x="10" y="245" fill="#64748b" fontSize="14">Time →</text></svg><p className="text-sm text-slate-600">{rectifier==='half'?'One diode conducts on positive half-cycles; negative half-cycles are blocked.':rectifier==='full'?'Two diodes alternate in a centre-tapped circuit, giving both half-cycles positive at the load.':'Four bridge diodes steer both half-cycles through the load in the same direction.'} {filter?'Capacitor smooths the output; the plotted ripple is illustrative.':'Without a capacitor, output remains pulsating DC.'}</p></VisualLabCard>
@@ -4797,7 +4797,7 @@ function FunLabTab({
           <div>
             <h2 className="text-lg font-bold tracking-tight">Fun Lab</h2>
             <p className="text-xs text-slate-500">
-              Interactive AI experiments &amp; social tools inside Novus
+              Interactive AI experiments &amp; social tools inside SchoolSync
             </p>
           </div>
         </div>
