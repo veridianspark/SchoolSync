@@ -1,8 +1,8 @@
-# 🚀 Novus
+# 🚀 SchoolSync
 
 ### Your student life, organized.
 
-Novus is an AI-powered student productivity workspace designed to simplify academic life. From turning chaotic class announcements into organized deadlines to generating flashcards, exploring electronics, managing expenses, and planning meetups, Novus brings essential student tools together in one platform.
+SchoolSync is an AI-powered student productivity workspace designed to simplify academic life. From turning chaotic class announcements into organized deadlines to generating flashcards, exploring electronics, managing expenses, and planning meetups, Novus brings essential student tools together in one platform.
 
 🔗 **Live Demo:** https://schoolsync-tan.vercel.app/
 
